@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.5.5
+
+Every new or changed row has the orange star (test it in the game). Nothing here was tried in the game before
+release. No hotkeys were added: every feature is a menu row.
+
+- **Auto repair** (changed). Vehicles > More vehicle options > Auto repair is **on every time the game starts**, and
+  now means the vehicle takes **no damage at all**: it repairs and also keeps the vehicle invincible and its tyres
+  from bursting, re-applied on every update, so a vehicle you get into later is covered too. It is separate from
+  God mode (yours stays off by default). Turn it off in the row and it stays off: the choice is kept in
+  `ghst-trainer.ini` as `auto_repair = no`; a missing key means on. `autorepair:` log lines.
+- **Repair & clean removed** (changed). The manual Repair button on the first Vehicles page is gone. Cause, from the
+  code (no in-game log yet): it called the game's request-fix routine once and never read the result back, so when
+  the game ignored the request nothing showed. Auto repair re-applies the natives continuously.
+- **Teleport to waypoint with your vehicle** (changed). The vehicle is now moved by its handle through the game's
+  set-coordinates native, the one Forward 50 m and Up 10 m use for your vehicle, instead of only the engine's own
+  position setter, which refuses a vehicle whose setter it does not know. An unreadable driver or place no longer
+  refuses a vehicle the ped's own info names (the 30 m check stays for a vehicle found only by its handle; another
+  driver still refuses). The same move is used by Teleport vehicle to waypoint. Every step is logged with
+  `teleport:` / `tpveh:` lines: the pointer, the handle, the model key, the driver and your ped, the distance, which
+  gate refused, and which way of moving worked.
+- **Character swap** (changed). After a swap your god mode no longer sticks and the character you left no longer
+  walks off home. Kerosene's sequence (MIT) is followed step by step, each step logged with `swap:`: the target is
+  freed first; after the switch the new character's invincibility, damage flags and damage multipliers are set from
+  your God mode setting (off by default); the old character's invincibility is cleared, and a story character left
+  behind when you take a non-lead body is hidden and kept beside you, while after Jason / Lucia it is watched for
+  walking away and logged. Whether this cures it is unknown until tried in the game.
+- **Menu** (changed). Teleport > Nearest vehicle was an exact duplicate of Vehicles > More vehicle options > Enter
+  nearest vehicle and is removed (the Vehicle row stays and still counts for Undo teleport). A menu test now fails on
+  a repeated row id or a new repeated label.
+
 ## v0.5.4
 
 Every new row has the orange star (new, test it in the game). Nothing here was tried in the game before release; back

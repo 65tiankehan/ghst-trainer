@@ -254,7 +254,7 @@ pub fn is_teleport(request: &Request) -> bool {
         Request::Teleport { .. }
             | Request::TeleportVehicle
             | Request::More(
-                M::Forward50 | M::Up10 | M::Down10 | M::NearestVehicle | M::GoOther | M::Load(_),
+                M::Forward50 | M::Up10 | M::Down10 | M::EnterNearest | M::GoOther | M::Load(_),
                 _
             )
     ) || viper::is_waypoint(request)

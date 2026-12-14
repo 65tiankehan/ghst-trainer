@@ -187,3 +187,10 @@ See [THIRD_PARTY.md](THIRD_PARTY.md): Octane (Copyright (c) 2026 Nihtmaere) for 
 Kerosene (Copyright (c) 2026 ACDevkit and the Kerosene contributors) for the fuel natives and part names, ViceHook
 for the part natives, and kk-nice's PR #18 for Teleport to waypoint with the vehicle. All re-written in Rust under
 their MIT notices (quoted in THIRD_PARTY.md).
+
+## v0.5.5: Kerosene (MIT), character swap
+
+The order of the character swap (free the target, switch, reset the new character's flags, handle the old ped) follows
+Kerosene's `switchLead` (Copyright (c) 2026 ACDevkit and the Kerosene contributors, MIT; see THIRD_PARTY.md),
+re-written in Rust in `crates/ghst-trainer/src/game_actions/character_swap.rs`. Octane (MIT) and worldsmith by
+worldsmithh were read for the same part; nothing was copied from them.

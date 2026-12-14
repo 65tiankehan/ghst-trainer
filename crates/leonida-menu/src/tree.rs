@@ -457,13 +457,6 @@ fn current_vehicle_items() -> Vec<Item> {
         .new_test(),
         Item::header("hdr.vehicle.current", "Current vehicle").hide_when_searching(),
         action(
-            "vehicle.repair",
-            "Repair & clean",
-            "Fixes the vehicle you're in.",
-        )
-        .hide_when_searching()
-        .new_test(),
-        action(
             "vehicle.flip",
             "Flip upright",
             "Puts it back on its wheels.",
@@ -669,12 +662,6 @@ pub fn pages() -> Vec<Page> {
             .new_ok(),
             action("more.tp_up", "Up 10 m", "Straight up.").new_ok(),
             action("more.tp_down", "Down 10 m", "Straight down.").new_ok(),
-            action(
-                "more.tp_nearest_vehicle",
-                "Nearest vehicle",
-                "Into the driver's seat of the closest vehicle within 50 m.",
-            )
-            .new_ok(),
             action(
                 "more.tp_other",
                 "Go to the other protagonist",
@@ -886,7 +873,13 @@ pub fn pages() -> Vec<Page> {
         items: vec![
         action("more.veh_fix_tyres", "Fix tyres", "Mends every burst tyre.").new_test(),
         toggle("more.veh_tyres", "Bulletproof tyres", "Tyres never burst.").new_ok(),
-        toggle("more.veh_autorepair", "Auto repair", "Keeps the vehicle you're in fixed.").new_ok(),
+        toggle(
+            "more.veh_autorepair",
+            "Auto repair",
+            "On every time the game starts (turn it off here and it stays off, kept as auto_repair in ghst-trainer.ini). Keeps the vehicle you're in fixed and unbreakable: repaired twice a second, invincible, tyres that can't burst. Your own god mode is separate and starts off.",
+        )
+        .new_ok()
+        .new_test(),
         toggle("more.veh_invisible", "Invisible vehicle", "Nobody sees the vehicle you're in.").new_ok(),
         toggle("more.veh_seatbelt", "Seatbelt", "You never fall off a bike or out through the windscreen.").new_ok(),
         action("more.veh_doors_open", "Open doors", "Opens every door.").new_ok(),
@@ -1401,9 +1394,8 @@ mod tests {
         let vehicles = &vehicles[1..];
         assert_eq!(vehicles[0], "Current vehicle");
         assert_eq!(
-            &vehicles[1..7],
+            &vehicles[1..6],
             [
-                "Repair & clean",
                 "Flip upright",
                 "Boost",
                 "Invincible vehicle",
@@ -1411,8 +1403,8 @@ mod tests {
                 "More power"
             ]
         );
-        assert_eq!(vehicles[7], "More vehicle options");
-        assert_eq!(vehicles[8], "Spawn");
+        assert_eq!(vehicles[6], "More vehicle options");
+        assert_eq!(vehicles[7], "Spawn");
         assert_eq!(
             labels(WORLD)[..11],
             [
@@ -1848,5 +1840,26 @@ mod duplicate_tests {
         assert_eq!(rims.len(), crate::parts_data::RIMS.len());
         assert!(rims.iter().all(|i| crate::kit::rim_part(i.id).is_some() && i.badge.has(Badge::TEST)));
         assert!(p[RIMS_PAGE].searchable);
+    }
+
+    #[test]
+    fn no_two_rows_share_an_id_and_only_the_known_labels_repeat() {
+        let pages = pages();
+        let rows: Vec<&Item> = pages.iter().flat_map(|p| p.items.iter()).collect();
+        let mut ids: Vec<&str> = rows.iter().map(|i| i.id).collect();
+        ids.sort_unstable();
+        let before = ids.len();
+        ids.dedup();
+        assert_eq!(before, ids.len(), "two rows share an id");
+        // The labels that repeat on purpose (a different thing each time, or the same switch kept in two places):
+        // Wanted level (set / read-out), Engine (on-off / part), Weather (page / choice), Allow mission script
+        // patches (World and Settings: one switch), and the attribute names of Lucia and Jason (+ Health read-out).
+        let known = ["Wanted level", "Engine", "Weather", "Allow mission script patches", "Health", "Stamina", "Melee", "Focus"];
+        let mut seen = std::collections::HashMap::<&str, usize>::new();
+        for r in rows.iter().filter(|r| !r.header) {
+            *seen.entry(r.label).or_default() += 1;
+        }
+        let repeated: Vec<&&str> = seen.iter().filter(|(l, n)| **n > 1 && !known.contains(l)).map(|(l, _)| l).collect();
+        assert!(repeated.is_empty(), "a label repeats that is not on the list: {repeated:?}");
     }
 }

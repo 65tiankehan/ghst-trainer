@@ -71,7 +71,6 @@ pub enum M {
     Forward50,
     Up10,
     Down10,
-    NearestVehicle,
     GoOther,
     BringOther,
     Save(usize),
@@ -173,7 +172,6 @@ pub fn feat(id: &str) -> Option<M> {
         "more.tp_fwd50" => M::Forward50,
         "more.tp_up" => M::Up10,
         "more.tp_down" => M::Down10,
-        "more.tp_nearest_vehicle" => M::NearestVehicle,
         "more.tp_other" => M::GoOther,
         "more.bring_other" => M::BringOther,
         "more.tp_save2" => M::Save(0),
@@ -283,6 +281,7 @@ pub fn natives(m: M) -> Vec<N> {
             N::SET_VEHICLE_BODY_HEALTH,
             N::SET_VEHICLE_PETROL_TANK_HEALTH,
             N::SET_VEHICLE_DIRT_LEVEL,
+            N::SET_ENTITY_INVINCIBLE,
         ]),
         M::VehInvisible => v(&[N::SET_ENTITY_VISIBLE]),
         M::Seatbelt => p(&[N::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE]),
@@ -301,7 +300,7 @@ pub fn natives(m: M) -> Vec<N> {
         M::Power => v(&[N::SET_VEHICLE_CHEAT_POWER_INCREASE]),
         M::SpeedLimit => v(&[N::SET_VEHICLE_MAX_SPEED]),
         M::Dirt => v(&[N::SET_VEHICLE_DIRT_LEVEL]),
-        M::EnterNearest | M::NearestVehicle => p(&[
+        M::EnterNearest => p(&[
             N::GET_ENTITY_COORDS,
             N::GET_CLOSEST_VEHICLE,
             N::SET_PED_INTO_VEHICLE,
@@ -477,6 +476,13 @@ fn num(m: M) -> f32 {
     }
 }
 
+/// Auto repair at the start: the ini's word (on when the file or the key is missing), the row's state until it changes.
+pub fn start_auto_repair(on: bool) {
+    if let Some(i) = slot(M::AutoRepair) {
+        ON[i].store(on, Ordering::Relaxed);
+    }
+}
+
 fn on(m: M) -> bool {
     slot(m).is_some_and(|i| ON[i].load(Ordering::Relaxed))
 }
@@ -519,6 +525,12 @@ pub fn ask(m: M, value: Value) -> Result<bool, String> {
             return Ok(true);
         };
         ON[i].store(want, Ordering::Relaxed);
+        if m == M::AutoRepair {
+            match leonida_menu::config::set_auto_repair(want) {
+                Ok(()) => log(&format!("autorepair: {} (kept in the ini)", if want { "on" } else { "off" })),
+                Err(why) => log(&format!("autorepair: {} (not kept: {why})", if want { "on" } else { "off" })),
+            }
+        }
         if !want {
             UNDO.lock().unwrap_or_else(|e| e.into_inner()).push(m);
         }
@@ -1180,7 +1192,7 @@ impl Game {
                     self.call(N::SET_VEHICLE_DIRT_LEVEL, &[v[0], v[1], f(dirt)])?;
                     Ok(format!("dirt {dirt:.0}"))
                 }
-                M::EnterNearest | M::NearestVehicle => {
+                M::EnterNearest => {
                     let me = self.ped_h()?;
                     let at = self.coords_of(me)?;
                     let v = self
@@ -1507,6 +1519,20 @@ impl Game {
                 M::AutoRepair if slow && on => {
                     let (_, v) = self.need_vehicle()?;
                     self.repair_natives(v)?;
+                    // v0.5.5: no damage at all, the vehicle's own god mode (not the player's): invincible, and
+                    // tyres that can't burst. A new vehicle gets both within half a second of sitting in it.
+                    self.call(N::SET_ENTITY_INVINCIBLE, &[v[0], v[1], 1])?;
+                    let _ = self.call(N::SET_VEHICLE_TYRES_CAN_BURST, &[v[0], v[1], 0]);
+                }
+                M::AutoRepair if slow => {
+                    // Turned off: the vehicle takes damage again, unless its own rows still ask for it.
+                    let (_, v) = self.need_vehicle()?;
+                    if super::viper::value(super::viper::Feat::VehicleGod) != Value::Bool(true) {
+                        self.call(N::SET_ENTITY_INVINCIBLE, &[v[0], v[1], 0])?;
+                    }
+                    if !self::on(M::Tyres) {
+                        let _ = self.call(N::SET_VEHICLE_TYRES_CAN_BURST, &[v[0], v[1], 1]);
+                    }
                 }
                 M::VehInvisible if slow => {
                     let (_, v) = self.need_vehicle()?;

@@ -1,3 +1,22 @@
+# v0.5.5: auto repair, waypoint with vehicle, character swap, menu audit (acedeeno, Dec 14 2026)
+
+Branch `feat/v0.5.5` (worktree /workspace/gta6-port/ghst-v055) off origin/main e84aad5 (v0.5.4 released). No tag, no
+release, no merge: acedeeno approves the release. Nothing here can be tried in game from the box: every item is
+"built + unit-tested + Windows CI", in-game status unknown until acedeeno tests.
+
+- [x] Auto repair on by default, vehicle takes no damage (invincible + no burst tyres), ini `auto_repair` (missing = on).
+      Verify: config test (default on, bad value keeps default), more.rs gate lists SET_ENTITY_INVINCIBLE.
+- [x] Remove manual Repair row (`vehicle.repair`) and `Feat::Repair`. Verify: tree tests, clippy.
+- [x] Waypoint with vehicle: move by handle (SET_ENTITY_COORDS native) as well as the engine setter; unread driver or
+      place no longer refuses a pointer-found vehicle; log every step. Verify: waypoint_plan tests.
+- [x] Character swap: Kerosene's order, flags reset from the God setting, old ped cleared / hidden / watched, all logged.
+      Verify: helper tests; behaviour in game unknown.
+- [x] Menu audit: menu-tree.md (v055-notes), exact duplicate removed (Teleport > Nearest vehicle), test for repeats.
+- [x] Version 0.5.5, CHANGELOG, README, NOTICE, THIRD_PARTY, ini files.
+- [ ] deslop + code-review-gate, commit, push, Windows CI green.
+
+---
+
 # v0.5.4: BuckMe, full car customization, unlocks, my cars ring, safe extras + PR #18 (acedeeno, Dec 14 2026)
 
 Branch `feat/v0.5.4` (worktree /workspace/gta6-port/ghst-v054) off origin/main f647749. v0.5.3 (spawn toggle, ghost,

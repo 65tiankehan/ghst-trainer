@@ -60,6 +60,9 @@ pub struct Config {
     /// `[risky] money`: Player > Money may call the game's inventory reward (ONLINE/RISKY). On by default since
     /// v0.5.0 (a missing ini or a missing key); only `money = no` turns it off.
     pub money: bool,
+    /// Vehicles > More vehicle options > Auto repair (v0.5.5): on every start; a missing key means on, only
+    /// `auto_repair = no` keeps it off.
+    pub auto_repair: bool,
 }
 
 /// NOS's key when none is set: Left Shift.
@@ -82,6 +85,7 @@ impl Default for Config {
             prop: 0,
             nos_key: DEFAULT_NOS_KEY,
             money: true,
+            auto_repair: true,
         }
     }
 }
@@ -183,6 +187,10 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
                     "{at}: nos_key {value:?} is not shift, ctrl, alt, caps or a letter"
                 )),
             },
+            ("trainer", "auto_repair") => match parse_bool(value) {
+                Some(on) => config.auto_repair = on,
+                None => notes.push(format!("{at}: auto_repair {value:?} is not on or off")),
+            },
             ("risky", "money") => match parse_bool(value) {
                 Some(on) => config.money = on,
                 None => notes.push(format!("{at}: money {value:?} is not on or off")),
@@ -264,6 +272,11 @@ pub fn set_spawn_inside(inside: bool) -> Result<(), String> {
 pub fn set_ghost_preview(on: bool) -> Result<(), String> {
     GHOST_PREVIEW.store(on, Ordering::Relaxed);
     write_setting("ghost_preview", if on { "yes" } else { "no" })
+}
+
+/// Sets Auto repair and writes `auto_repair = yes|no` into `ghst-trainer.ini`.
+pub fn set_auto_repair(on: bool) -> Result<(), String> {
+    write_setting("auto_repair", if on { "yes" } else { "no" })
 }
 
 /// The ini word for a spawn mode.
@@ -408,6 +421,28 @@ mod tests {
         assert!(!c.weapon_pickups);
         let (c, notes) = parse("[trainer]\nammo = 10\n");
         assert!(!c.old_hotkeys && notes.is_empty());
+    }
+
+    #[test]
+    fn auto_repair_is_on_unless_the_ini_says_no() {
+        assert!(Config::default().auto_repair);
+        let (c, notes) = parse("");
+        assert!(c.auto_repair && notes.is_empty(), "no file text: on");
+        let (c, _) = parse("[trainer]\nammo = 100\n");
+        assert!(c.auto_repair, "a missing key means on");
+        let (c, notes) = parse("[trainer]\nauto_repair = no\n");
+        assert!(!c.auto_repair && notes.is_empty());
+        let (c, _) = parse("[trainer]\nauto_repair = yes\n");
+        assert!(c.auto_repair);
+        let (c, notes) = parse("[trainer]\nauto_repair = maybe\n");
+        assert!(c.auto_repair, "a bad value keeps the default");
+        assert_eq!(notes.len(), 1);
+        let dir = std::env::temp_dir().join(format!("ghst-autorepair-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ghst-trainer.ini");
+        write_key(&path, "trainer", "auto_repair", "no").unwrap();
+        assert!(!parse(&std::fs::read_to_string(&path).unwrap()).0.auto_repair);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
