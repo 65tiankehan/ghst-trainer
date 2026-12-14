@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.5.3
+
+- **No more action hotkeys** (changed). F5 (spawn vehicle), F6 (give weapons), Shift+F5 (clear wanted), Shift+F6
+  (never wanted), Shift+F10 (God mode), F10 (spawn companion), F11 (spawn prop), F12 (inspect) and Shift+F12 (what am
+  I looking at) are gone with their code (`leonida-menu/src/hotkeys.rs`), their `[keys]` lines in the ini and their
+  mentions in the menu help and README, so they no longer clash with Vodka's F5 to F10. Every action stays on its
+  menu row. The menu's own keys (F4 and navigation), F1 handing the keys back to VIctory and the NOS key stay. An
+  old `ghst-trainer.ini` with a `[keys]` section or a `vehicle =` line loads without an error; those lines are ignored with
+  one log line. Settings > Hotkeys is gone.
+- **Spawn mode** (new; orange, test it in the game). The first row of the Vehicles tab: **In front** (default, as
+  before) or **Inside**: once the spawned vehicle is placed you are put in the driver's seat with the engine running,
+  no animation. It applies to every spawn list (Vehicles, Motorbikes, Boats, Aircraft). Boats: set on the open water
+  within 40 m, you at the helm. Aircraft: on the ground beside you, you in the pilot's seat, engine on (a plane that
+  can't float is still refused on water). Trailers and train cars always stay in front. Kept in the ini as
+  `spawn_mode = front|inside`; `spawnmode:` log lines. Clean spawned cars and Inside share one lookup of the spawned car.
+- **Ghost preview** (new; orange, test it in the game). Settings > Ghost preview, on by default, kept as
+  `ghost_preview = yes|no`. While a spawn-list row is highlighted and you stand still, a see-through (alpha 110),
+  frozen, collision-free, invincible, locked copy of that vehicle stands in front of you (6 m; boats 9 m, aircraft
+  14 m), side-on and never spinning; only one exists. It switches 0.3 s after the highlight settles; the model is
+  asked for in the background and given up after 5 s, never blocking a frame. It is deleted when you leave the list
+  or close the menu, get in a vehicle, die, a load, fade, cutscene or character switch starts, or you spawn (the real
+  vehicle is normal; Inside mode then puts you in it). The picture box (Settings > Previews) is unchanged.
+  The ghost is created directly with VIper's vehicle creation (`viper-rt` `create_vehicle`, GPL-3.0-or-later,
+  re-written) rather than the spawn path real vehicles use: the game's vehicle cheat keeps one cheat vehicle and
+  loads models synchronously, so a cheat-spawned ghost would have deleted the car you spawned last and could stall a
+  frame. Trains get no ghost. `ghost:` log lines.
+
 ## v0.5.2
 
 - **13 vehicle names corrected** (changed; green and orange). ScriptHook VI's name table gives some models another

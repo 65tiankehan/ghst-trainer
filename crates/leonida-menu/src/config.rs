@@ -1,23 +1,21 @@
-//! `ghst-trainer.ini` beside the DLL: the hotkeys ([`crate::hotkeys`]) and what VIper's F5 and F6 actions use
-//! (VIper's `[mod]` settings `vehicle`, `weapons` and `ammo`). Every line is optional; what does not read is
-//! left at its default and said in the log.
+//! `ghst-trainer.ini` beside the DLL: the menu's saved settings and what Give loadout uses (VIper's `[mod]` settings
+//! `weapons` and `ammo`). Every line is optional; what does not read is left at its default and said in the log.
+//!
+//! v0.5.3 (acedeeno): the action hotkeys are gone (Vodka uses F5-F10 itself). An old file's `[keys]` lines and its
+//! `[trainer] vehicle` (F5's vehicle) are skipped quietly: [`Config::old_hotkeys`] is set and the DLL logs one line.
 //!
 //! ```ini
-//! [keys]
-//! spawn_vehicle = F5
-//! look = off
 //! [trainer]
-//! vehicle = sanchez
 //! weapons = Duke 1922, 0x77080F3E
 //! ammo = 250
+//! spawn_mode = front
 //! ```
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::catalog::{VEHICLES, WEAPONS};
-use crate::hotkeys::Bindings;
+use crate::catalog::WEAPONS;
 
 /// The file's name, beside the DLL.
 pub const FILE_NAME: &str = "ghst-trainer.ini";
@@ -25,7 +23,7 @@ pub const FILE_NAME: &str = "ghst-trainer.ini";
 /// VIper's default ammo with a weapon.
 pub const DEFAULT_AMMO: u32 = 250;
 
-/// F6's weapons when none are set (VIper has no default; these are its example's two and three more): Duke 1922,
+/// Give loadout's weapons when none are set (VIper has no default; these are its example's two and three more): Duke 1922,
 /// Wortham W-14, Kozlov KZ-59, Fortune & Son Moreland 850, Wortham W-10.
 pub const DEFAULT_LOADOUT: [u32; 5] = [
     0x6370_1876,
@@ -35,27 +33,27 @@ pub const DEFAULT_LOADOUT: [u32; 5] = [
     0x241C_85A2,
 ];
 
-/// F5's vehicle when none is set: one seen to spawn in the title (Mandy, run d179).
-pub const DEFAULT_VEHICLE: &str = "sanchez";
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
-    pub keys: Bindings,
-    /// A model name.
-    pub vehicle: String,
+    /// The file still had v0.5.2's `[keys]` hotkey lines or F5's `vehicle`: skipped, logged once.
+    pub old_hotkeys: bool,
     /// Item hashes, given in this order.
     pub weapons: Vec<u32>,
     pub ammo: u32,
     /// Weapons are dropped as pickups instead of put in the inventory.
     pub weapon_pickups: bool,
+    /// Vehicles tab > Spawn mode (v0.5.3): put the player in the driver's seat of a spawned vehicle, engine on.
+    pub spawn_inside: bool,
+    /// Settings > Ghost preview (v0.5.3, on by default): a see-through copy of the highlighted vehicle row.
+    pub ghost_preview: bool,
     pub menu_side: u8,
     pub panel_opacity: f32,
     pub motion: u8,
     /// Off by default: Skip mission / Skip checkpoint patch story scripts and can clash with other mods.
     pub mission_patches: bool,
-    /// Optional 64-bit model hash for F10 companion (0: copy a nearby ped, or the player).
+    /// Optional 64-bit model hash for World > Spawn companion (0: copy a nearby ped, or the player).
     pub companion: u64,
-    /// Optional 64-bit model hash for F11 prop (0: copy a nearby prop).
+    /// Optional 64-bit model hash for World > Spawn prop (0: copy a nearby prop).
     pub prop: u64,
     /// The key held for NOS (a virtual-key code; Left Shift by default).
     pub nos_key: u8,
@@ -70,11 +68,12 @@ pub const DEFAULT_NOS_KEY: u8 = 0xA0;
 impl Default for Config {
     fn default() -> Config {
         Config {
-            keys: Bindings::default(),
-            vehicle: DEFAULT_VEHICLE.into(),
+            old_hotkeys: false,
             weapons: DEFAULT_LOADOUT.to_vec(),
             ammo: DEFAULT_AMMO,
             weapon_pickups: false,
+            spawn_inside: false,
+            ghost_preview: true,
             menu_side: 0,
             panel_opacity: 0.90,
             motion: 0,
@@ -99,20 +98,6 @@ fn weapon(text: &str) -> Option<u32> {
         .map(|w| w.hash)
 }
 
-/// A vehicle by its model name, or by the name the game shows (any case): its model name.
-fn vehicle(text: &str) -> Option<String> {
-    let t = text.trim();
-    if let Some((_, model)) = VEHICLES
-        .iter()
-        .find(|(shown, model)| shown.eq_ignore_ascii_case(t) || model.eq_ignore_ascii_case(t))
-    {
-        return Some((*model).to_owned());
-    }
-    // A model the built-in list does not have: a plain model name is still tried.
-    (!t.is_empty() && t.len() <= 64 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
-        .then(|| t.to_ascii_lowercase())
-}
-
 /// The settings in `text`, and a note for each line that was not used.
 pub fn parse(text: &str) -> (Config, Vec<String>) {
     let mut config = Config::default();
@@ -134,15 +119,8 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
         };
         let (key, value) = (key.trim().to_ascii_lowercase(), value.trim());
         match (section.as_str(), key.as_str()) {
-            ("keys", name) => {
-                if let Err(why) = config.keys.set(name, value) {
-                    notes.push(format!("{at}: {why}"));
-                }
-            }
-            ("trainer", "vehicle") => match vehicle(value) {
-                Some(model) => config.vehicle = model,
-                None => notes.push(format!("{at}: {value:?} is not a vehicle")),
-            },
+            // v0.5.2's hotkeys and F5's vehicle: removed in v0.5.3, skipped without a note.
+            ("keys", _) | ("trainer", "vehicle") => config.old_hotkeys = true,
             ("trainer", "weapons") => {
                 let mut list = Vec::new();
                 for part in value.split(',').filter(|p| !p.trim().is_empty()) {
@@ -162,6 +140,15 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
             ("trainer", "weapon_pickups") => match parse_bool(value) {
                 Some(on) => config.weapon_pickups = on,
                 None => notes.push(format!("{at}: weapon_pickups {value:?} is not on or off")),
+            },
+            ("trainer", "spawn_mode") => match value.to_ascii_lowercase().as_str() {
+                "front" | "in front" => config.spawn_inside = false,
+                "inside" | "in" => config.spawn_inside = true,
+                _ => notes.push(format!("{at}: spawn_mode {value:?} is not front or inside")),
+            },
+            ("trainer", "ghost_preview") => match parse_bool(value) {
+                Some(on) => config.ghost_preview = on,
+                None => notes.push(format!("{at}: ghost_preview {value:?} is not on or off")),
             },
             ("trainer", "menu_side") => match value.to_ascii_lowercase().as_str() {
                 "right" => config.menu_side = 0,
@@ -242,6 +229,8 @@ fn parse_model_hash(value: &str) -> Option<u64> {
 static INI_PATH: OnceLock<PathBuf> = OnceLock::new();
 static WEAPON_PICKUPS: AtomicBool = AtomicBool::new(false);
 static MISSION_PATCHES: AtomicBool = AtomicBool::new(false);
+static SPAWN_INSIDE: AtomicBool = AtomicBool::new(false);
+static GHOST_PREVIEW: AtomicBool = AtomicBool::new(true);
 
 /// Remembers the ini path and the loaded pickup toggle (called once when the DLL starts).
 pub fn apply(config: &Config, path: PathBuf) {
@@ -251,6 +240,35 @@ pub fn apply(config: &Config, path: PathBuf) {
     crate::knobs::MENU_OPACITY.set(config.panel_opacity);
     crate::knobs::MENU_MOTION.store(config.motion, Ordering::Relaxed);
     MISSION_PATCHES.store(config.mission_patches, Ordering::Relaxed);
+    SPAWN_INSIDE.store(config.spawn_inside, Ordering::Relaxed);
+    GHOST_PREVIEW.store(config.ghost_preview, Ordering::Relaxed);
+}
+
+/// Vehicles tab > Spawn mode: whether a spawned vehicle is entered (driver's seat, engine on).
+pub fn spawn_inside() -> bool {
+    SPAWN_INSIDE.load(Ordering::Relaxed)
+}
+
+/// Settings > Ghost preview: whether the highlighted vehicle row gets a see-through copy in front of the player.
+pub fn ghost_preview() -> bool {
+    GHOST_PREVIEW.load(Ordering::Relaxed)
+}
+
+/// Sets Spawn mode and writes `spawn_mode = front|inside` into `ghst-trainer.ini`.
+pub fn set_spawn_inside(inside: bool) -> Result<(), String> {
+    SPAWN_INSIDE.store(inside, Ordering::Relaxed);
+    write_setting("spawn_mode", spawn_mode_word(inside))
+}
+
+/// Sets Ghost preview and writes `ghost_preview = yes|no` into `ghst-trainer.ini`.
+pub fn set_ghost_preview(on: bool) -> Result<(), String> {
+    GHOST_PREVIEW.store(on, Ordering::Relaxed);
+    write_setting("ghost_preview", if on { "yes" } else { "no" })
+}
+
+/// The ini word for a spawn mode.
+pub fn spawn_mode_word(inside: bool) -> &'static str {
+    if inside { "inside" } else { "front" }
 }
 
 pub fn weapon_pickups() -> bool {
@@ -354,7 +372,6 @@ fn write_key(path: &Path, section: &str, key: &str, value: &str) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hotkeys::Chord;
 
     #[test]
     fn no_file_means_vipers_defaults() {
@@ -367,7 +384,6 @@ mod tests {
                 "{hash:#x} is a listed weapon"
             );
         }
-        assert!(VEHICLES.iter().any(|(_, m)| *m == DEFAULT_VEHICLE));
     }
 
     #[test]
@@ -378,24 +394,52 @@ mod tests {
     }
 
     #[test]
-    fn a_file_sets_keys_and_the_f5_f6_settings() {
+    fn a_file_sets_the_loadout_and_old_hotkey_lines_are_skipped_quietly() {
         let text = "[keys]\nspawn_vehicle = Shift+F11 # mine\nlook = off\nclear_wanted = F8\n\n[trainer]\nvehicle = Airgator Airboat 09\n\
                     weapons = duke 1922, 0x77080F3E, Laser Gun\nammo = 99999\nfoo = 1\n[other]\nx = y\nnonsense\n";
         let (c, notes) = parse(text);
-        assert_eq!(c.keys.0[0], Some(Chord::shift(0x7A)));
-        assert_eq!(c.keys.0[8], None);
-        assert_eq!(
-            c.keys.0[2],
-            Some(Chord::shift(0x74)),
-            "F8 is VIctory's: kept"
-        );
-        assert_eq!(c.vehicle, "airgator");
+        assert!(c.old_hotkeys, "v0.5.2's [keys] and vehicle lines are noticed");
         assert_eq!(c.weapons, [0x6370_1876, 0x7708_0F3E]);
         assert_eq!(c.ammo, 9999);
-        assert_eq!(notes.len(), 5, "{notes:?}");
-        assert!(notes[0].contains("line 4") && notes[0].contains("VIctory"));
-        assert!(notes[1].contains("Laser Gun"));
+        // Laser Gun, foo, [other] x and the line without "=": none of the old hotkey lines is a note.
+        assert_eq!(notes.len(), 4, "{notes:?}");
+        assert!(notes.iter().all(|n| !n.contains("line 2") && !n.contains("line 3") && !n.contains("line 4") && !n.contains("line 7")));
+        assert!(notes[0].contains("Laser Gun"));
         assert!(!c.weapon_pickups);
+        let (c, notes) = parse("[trainer]\nammo = 10\n");
+        assert!(!c.old_hotkeys && notes.is_empty());
+    }
+
+    #[test]
+    fn spawn_mode_and_ghost_preview_read_default_and_save() {
+        let d = Config::default();
+        assert!(!d.spawn_inside, "Spawn in front by default");
+        assert!(d.ghost_preview, "Ghost preview on by default");
+        let (c, notes) = parse("[trainer]\nspawn_mode = Inside\nghost_preview = no\n");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(c.spawn_inside && !c.ghost_preview);
+        let (c, notes) = parse("[trainer]\nspawn_mode = sideways\nghost_preview = maybe\n");
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(!c.spawn_inside && c.ghost_preview, "bad values keep the defaults");
+        // What the menu writes reads back as the same setting, and the other lines stay.
+        let dir = std::env::temp_dir().join(format!("ghst-spawnmode-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("ghst-trainer.ini");
+        std::fs::write(&path, "[trainer]\nammo = 99\nspawn_mode = front\n").unwrap();
+        for inside in [true, false, true] {
+            write_key(&path, "trainer", "spawn_mode", spawn_mode_word(inside)).unwrap();
+            write_key(&path, "trainer", "ghost_preview", if inside { "no" } else { "yes" }).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let (c, notes) = parse(&text);
+            assert!(notes.is_empty(), "{notes:?}");
+            assert_eq!(c.spawn_inside, inside);
+            assert_eq!(c.ghost_preview, !inside);
+            assert_eq!(c.ammo, 99);
+            assert_eq!(text.matches("spawn_mode").count(), 1);
+            assert_eq!(text.matches("ghost_preview").count(), 1);
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
     }
 
     #[test]
@@ -404,7 +448,7 @@ mod tests {
             Config::default().money,
             "money is on unless the user sets money = no"
         );
-        let (c, _) = parse("[trainer]\nvehicle = bati\n");
+        let (c, _) = parse("[trainer]\nammo = 1\n");
         assert!(c.money, "a missing key leaves money on");
         let (c, _) = parse("[risky]\nmoney = no\n");
         assert!(!c.money, "money = no turns it off");

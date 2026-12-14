@@ -15,8 +15,8 @@ Repository: <https://github.com/yrndeen/ghst-trainer> (formerly `yrndeen/leonida
 2. Copy it to `%LOCALAPPDATA%\victory\mods` (paste that into Explorer's address bar; create the `mods` folder if
    it isn't there). If you set `VICTORY_HOME`, use `%VICTORY_HOME%\mods` instead.
    **If you had `leonida-trainer.dll` there, delete it**: two trainers would both hook the game.
-3. Optional: copy `ghst-trainer.example.ini` beside it as `ghst-trainer.ini` to change the hotkeys, F5's vehicle
-   and F6's weapons.
+3. Optional: copy `ghst-trainer.example.ini` beside it as `ghst-trainer.ini` to change the loadout,
+   the Spawn mode, Ghost preview and the NOS key.
 4. Start the game through VIctory as usual. VIctory's console should say `Mod ghst-trainer loaded (...)`.
 
 **Money (ONLINE/RISKY)**, from v0.5.0, is a list of preset buttons: **+$10,000, +$20,000, +$30,000, +$40,000,
@@ -134,22 +134,12 @@ does not also change tabs (Tab Next fires on RB release, and only if Left was no
 (WASD, the mouse, every other key) still reaches the game and VIctory. A key that closed
 the menu stays hidden from the game until you let it go. While the menu is closed nothing is hidden.
 
-## Hotkeys
+## No action hotkeys
 
-VIper's trainer hotkeys, moved off the keys VIctory uses itself (F1, F2, F3, F7, F8, F9, `[`, `]`). They work with
-the menu closed, are never hidden from the game, and can be changed or switched off in `ghst-trainer.ini`.
-
-| GHST key | VIper's key | What it does |
-|---|---|---|
-| **F5** | F5 | Spawn the vehicle set in `ghst-trainer.ini` (default `sanchez`) |
-| **F6** | F6 | Give the weapons set in `ghst-trainer.ini` (default: Duke 1922, Wortham W-14, Kozlov KZ-59, Fortune & Son Moreland 850, Wortham W-10) |
-| **Shift+F5** | F7 | Clear wanted level and heat |
-| **Shift+F6** | F8 | Never wanted (on/off) |
-| **Shift+F10** | F9 | God mode (on/off; the key is still `invincible` in the ini) |
-| **F10** | F10 | Spawn companion (a ped 3 m ahead, facing you; copies a nearby ped or you, or `companion` in the ini) |
-| **F11** | F11 | Spawn prop (on the ground 2 m ahead; copies a nearby prop, or `prop` in the ini) |
-| **F12** | F12 | Inspect: what the trainer sees, into the log |
-| **Shift+F12** | Shift+F12 | What am I looking at (a line probe up to 60 m; the result is in the footer and the log) |
+From v0.5.3 GHST has no action hotkeys: F5 to F12 and their Shift combinations are left to other mods (Vodka uses
+F5 to F10). Every action is a row in the menu. Only the menu's own keys above, and the NOS key (Left Shift, `nos_key`
+in `ghst-trainer.ini`), remain. An old `ghst-trainer.ini` with a `[keys]` section or a `vehicle =` line still loads; those
+lines are ignored, with one line in the log.
 
 ## What's in the menu
 
@@ -159,11 +149,28 @@ Ten icon tabs (Pixel's Afterimage layout): **Player**, **Character**, **Weapons*
 | Page | Rows |
 |---|---|
 | Player | Heal, God mode, Infinite ammo, Infinite stamina, Fast run, four proofs, No ragdoll, Wanted level (0-6), Clear wanted level and heat (from v0.5.0, replaces Clear wanted level), Never wanted; **Character** (any of 860 peds, type to filter; from v0.4.9: Switch Jason / Lucia, Play as nearest person, Yourself, then Jason, Lucia, Mandy, Vicki); Relationship status and Criminal status (1-4, or leave them to the story). v0.4.0: Invisible, Police ignore you, Everyone ignores you, Super jump, Noclip, Freeze in place, Breathe underwater, Refill vitals and armour, Explosive bullets, One-shot kills; **Attributes** (Lucia's and Jason's Health, Stamina, Melee, Focus ranks); **Money (ONLINE/RISKY)**, on unless `money = no` (from v0.5.0: preset buttons +$10,000 to +$1,000,000, which lift the $20,000 wallet limit first when needed, and Wallet & bank status) |
-| Vehicles | Current vehicle: Repair & clean, **Flip upright**, Boost, Invincible vehicle, Engine, More power, **More vehicle options** (v0.4.0: fix tyres, bulletproof tyres, auto-repair, invisible, seatbelt, doors open/shut/lock/unlock, **Clean spawned cars** (on by default: spawned cars come out not stolen, owned, unlocked, tracker part removed), **Remove tracker**, **Register vehicle** (from v0.5.1: not stolen, owned, unlocked, tracker removed and the game's ownership decorators set, worldsmith by worldsmithh's way; not added to the garage list; `register:` log lines), lights, windows, jump, instant stop, power 1-50x, top speed limit, dirt, get in the nearest, explode, **NOS** (hold Left Shift; strength 1-10), **JUGGERNAUT** (strength 1-10), **Customize**: nitrous; Max all, Wheels, colours, random/stock, tint, Neon front/sides/rear, Neon colour and Light colour are dimmed, see below); then the land models under their game class (from v0.5.1): Regular (compacts, sedans, coupes), SUVs & pickups, Muscle, Sports, Exotic (super), Classics, Off-road, Vans, buses & utility, Trucks & industrial, Emergency, Military, Trailers, Trains (type to filter; models of your `ghst-trainer-vehicles.txt` the catalog lacks come first, under Your list). Motorbikes (Motorcycles, Bicycles), Boats and Aircraft are their own tabs. |
-| Weapons | **Give as pickups** toggle (kept in `ghst-trainer.ini`), Give loadout (F6), v0.4.0's four cheat weapon sets (basic, gunslinger, heavy, stealth), then 57 weapons by group (type to filter) |
+| Vehicles | **Spawn mode** (from v0.5.3: In front or Inside, for every spawn list, see below), Current vehicle: Repair & clean, **Flip upright**, Boost, Invincible vehicle, Engine, More power, **More vehicle options** (v0.4.0: fix tyres, bulletproof tyres, auto-repair, invisible, seatbelt, doors open/shut/lock/unlock, **Clean spawned cars** (on by default: spawned cars come out not stolen, owned, unlocked, tracker part removed), **Remove tracker**, **Register vehicle** (from v0.5.1: not stolen, owned, unlocked, tracker removed and the game's ownership decorators set, worldsmith by worldsmithh's way; not added to the garage list; `register:` log lines), lights, windows, jump, instant stop, power 1-50x, top speed limit, dirt, get in the nearest, explode, **NOS** (hold Left Shift; strength 1-10), **JUGGERNAUT** (strength 1-10), **Customize**: nitrous; Max all, Wheels, colours, random/stock, tint, Neon front/sides/rear, Neon colour and Light colour are dimmed, see below); then the land models under their game class (from v0.5.1): Regular (compacts, sedans, coupes), SUVs & pickups, Muscle, Sports, Exotic (super), Classics, Off-road, Vans, buses & utility, Trucks & industrial, Emergency, Military, Trailers, Trains (type to filter; models of your `ghst-trainer-vehicles.txt` the catalog lacks come first, under Your list). Motorbikes (Motorcycles, Bicycles), Boats and Aircraft are their own tabs. |
+| Weapons | **Give as pickups** toggle (kept in `ghst-trainer.ini`), Give loadout, v0.4.0's four cheat weapon sets (basic, gunslinger, heavy, stealth), then 57 weapons by group (type to filter) |
 | Teleport | Teleport to waypoint, save / load / forward 10 m; v0.4.0: forward 50 m, up / down 10 m, into the nearest vehicle, to / bring the other protagonist, two more save slots |
-| World | **Traffic and people** (v0.4.6: Game's own, Off (cleared), Low, Medium, High), Morning / Noon / Evening / Night, Freeze time, Weather (15 types, plus Extra sunny, Foggy, Smog and Windy where the game's table has them; Natural, Freeze), Slow motion, Time of day, Inspect, Clear area (ambient traffic and people within 60 m), Skip mission, Skip checkpoint on fail, Skip cutscene, **Allow mission script patches** (the same switch as in Settings), Spawn companion (F10), Spawn prop (F11), What am I looking at (Shift+F12); v0.4.0: Sunrise, Traffic and People density, No NPCs, No random cops / trains / boats, People flee, Gravity, Rain, Wind, Clear screen effects, Stop camera shake, Next radio track, **Info** (position, speed, health, wanted level, updates per second in the footer) |
-| Settings | Menu size, Menu side (top right by default), Panel opacity (90% default, 80-100%), Motion, **Allow mission script patches** (off by default), **Previews** (on by default: the picture box, see below), Star badges (the legend), Hotkeys, About |
+| World | **Traffic and people** (v0.4.6: Game's own, Off (cleared), Low, Medium, High), Morning / Noon / Evening / Night, Freeze time, Weather (15 types, plus Extra sunny, Foggy, Smog and Windy where the game's table has them; Natural, Freeze), Slow motion, Time of day, Inspect, Clear area (ambient traffic and people within 60 m), Skip mission, Skip checkpoint on fail, Skip cutscene, **Allow mission script patches** (the same switch as in Settings), Spawn companion, Spawn prop, What am I looking at; v0.4.0: Sunrise, Traffic and People density, No NPCs, No random cops / trains / boats, People flee, Gravity, Rain, Wind, Clear screen effects, Stop camera shake, Next radio track, **Info** (position, speed, health, wanted level, updates per second in the footer) |
+| Settings | Menu size, Menu side (top right by default), Panel opacity (90% default, 80-100%), Motion, **Allow mission script patches** (off by default), **Previews** (on by default: the picture box, see below), **Ghost preview** (from v0.5.3, on by default, see below), Star badges (the legend), About |
+
+**Spawn mode (v0.5.3).** The first row of the Vehicles tab, kept in `ghst-trainer.ini` (`spawn_mode = front|inside`),
+for every spawn list. **In front** (default) leaves the vehicle beside you as before. **Inside** puts you in the
+driver's seat with the engine running, with no walk or door animation, once the vehicle is placed: a boat is put on
+the open water within 40 m and you are at its helm (no water nearby: no boat, as before); an aircraft is spawned on
+the ground beside you and you are in the pilot's seat with the engine running (a plane that can't float is still
+refused on water). Trailers and train cars are always left in front. `spawnmode:` lines in the log say what was done.
+
+**Ghost preview (v0.5.3).** Settings > Ghost preview, on by default, kept in `ghst-trainer.ini` (`ghost_preview = yes|no`).
+While a row of a spawn list is highlighted and you stand still, a see-through copy of that vehicle stands a few
+metres in front of you (6 m, boats 9 m, aircraft 14 m), side-on: frozen, no collision, can't be hurt, doors locked,
+never spinning, one at a time. It changes 0.3 s after the highlight stops moving, while the model loads in the
+background (never more than 5 s, the game is never paused for it). It is deleted when you leave the list or close
+the menu, get in a vehicle, die, a load, fade, cutscene or character switch starts, or you spawn the vehicle (the real
+one is a normal vehicle; in Inside mode you are then put in it). It is made directly (VIper's vehicle creation), not
+with the game's vehicle cheat, so the vehicle you spawned last is never replaced. Trains get none. The picture box
+below is unchanged. `ghost:` lines in the log say what it did.
 
 **Preview box (v0.5.1).** While a vehicle or weapon row is highlighted, a box under the menu shows its picture and
 name. Nothing is spawned in the game. No pictures are in the repository or in the trainer zip. From v0.5.2 the
@@ -215,7 +222,7 @@ To list more vehicles first on the Vehicles tab, copy `ghst-trainer-vehicles.exa
 
 ## The log
 
-`ghst-trainer.log` is written beside the DLL each time you play. It lists the hotkeys, how many of the game's code
+`ghst-trainer.log` is written beside the DLL each time you play. It lists the menu key, how many of the game's code
 sites and of VIper's engine sites were found (and for each one missing, why), which natives were found, every
 VIper row as on or DIMMED with the reason, and every action you asked for. If something stays dimmed, look here
 first.
@@ -260,7 +267,7 @@ Until the game rows are ready, each one names the step that is missing:
   failed scan again every 5 s (12 times at most).
 - **Input:** `GetAsyncKeyState` and `XInputGetState` in VIctory's import table go through the trainer, which calls
   what the slot held before (VIctory's, or another mod's hook) and only hides the menu's keys and buttons while
-  the menu is open. Hotkeys are only read, never hidden.
+  the menu is open.
 - **The window:** the menu is drawn in its own layered, transparent, click-through, no-activate tool window at the
   top right, shown only while the menu is open and the game is in front. It never takes focus or clicks.
 
@@ -441,7 +448,7 @@ The DLL is `target/x86_64-pc-windows-msvc/release/ghst_trainer.dll`. Rename it t
 
 | Crate | What it is |
 |---|---|
-| `crates/leonida-menu` | The menu: VIper's pages and hotkeys on Mandy's menu, `ghst-trainer.ini`, painting (no platform code except fonts and polling) |
+| `crates/leonida-menu` | The menu: VIper's pages on Mandy's menu, `ghst-trainer.ini`, painting (no platform code except fonts and polling) |
 | `crates/leonida-sites` | Finding the game's code: byte patterns, native handlers, VIper's engine sites, PE headers (no platform code) |
 | `crates/ghst-trainer` | The DLL: `DllMain`, the key filter, the hook, the overlay window, the game actions and VIper's rows |
 

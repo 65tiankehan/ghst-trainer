@@ -20,6 +20,7 @@ pub const VK_NUMPAD4: u8 = 0x64;
 pub const VK_NUMPAD5: u8 = 0x65;
 pub const VK_NUMPAD6: u8 = 0x66;
 pub const VK_NUMPAD8: u8 = 0x68;
+pub const VK_F1: u8 = 0x70;
 pub const VK_F4: u8 = 0x73;
 pub const VK_TAB: u8 = 0x09;
 pub const VK_SHIFT: u8 = 0x10;
@@ -309,6 +310,22 @@ pub fn withheld(mask: u16, vk: u8) -> bool {
         .any(|(i, (k, _))| *k == vk && mask & (1 << i) != 0)
 }
 
+/// VIctory's F1 menu reads the same arrows and Enter as ours, through the same `GetAsyncKeyState`: F1 pressed while
+/// GHST's menu is open closes GHST's menu, so the keys are VIctory's again.
+#[derive(Debug, Default)]
+pub struct YieldToVictory {
+    f1: bool,
+}
+
+impl YieldToVictory {
+    /// Whether GHST's menu, `open`, should close now (`f1`: F1 held, in this sample).
+    pub fn step(&mut self, open: bool, f1: bool) -> bool {
+        let pressed = f1 && !self.f1;
+        self.f1 = f1;
+        open && pressed
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,5 +411,18 @@ mod tests {
         assert_eq!(m, 0);
         // Pressed again with the menu closed: the title sees it.
         assert_eq!(w.update(false, enter), 0);
+    }
+
+    #[test]
+    fn f1_hands_the_keys_back_to_victorys_menu() {
+        let mut y = YieldToVictory::default();
+        assert!(!y.step(false, true), "closed: nothing to hand back");
+        assert!(
+            !y.step(true, true),
+            "F1 still held from before: not a new press"
+        );
+        assert!(!y.step(true, false));
+        assert!(y.step(true, true));
+        assert!(!y.step(true, true));
     }
 }

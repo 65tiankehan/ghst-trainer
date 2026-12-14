@@ -45,6 +45,11 @@ fn watch() -> std::sync::MutexGuard<'static, Option<SpawnWatch>> {
     WATCH.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Whether a spawned vehicle is being waited for (the ghost preview waits too).
+pub(super) fn spawn_watching() -> bool {
+    WATCH.try_lock().map_or(true, |w| w.is_some())
+}
+
 fn refresh_busy() {
     let waits = landing().is_some() || watch().is_some();
     BUSY.store(waits, Ordering::Relaxed);
@@ -486,7 +491,7 @@ impl Game {
                 }
             ));
             // SAFETY: forwarded; on the game's thread.
-            unsafe { self.clean_spawned(self.position_of(veh), frame) };
+            unsafe { self.finish_spawned(w.key, self.position_of(veh), frame) };
             return;
         }
         // SAFETY: forwarded; `veh` is a live vehicle the pool holds this update.
@@ -521,7 +526,7 @@ impl Game {
                 }
             }
             log(&line);
-            self.clean_spawned(self.position_of(veh), frame);
+            self.finish_spawned(w.key, self.position_of(veh), frame);
         }
     }
 }

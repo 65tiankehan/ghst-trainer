@@ -1,7 +1,7 @@
 //! GHST Trainer's pages, laid out as VIper's trainer lays out its menu (viper-community/viper,
 //! `mods/examples/trainer/src/lib.rs`): Spawn vehicle, Player, Vehicle, Weapons, World, in VIper's order and with
 //! VIper's rows, then the pages GHST keeps from leonida-trainer (wanted level, time, teleports) and Settings. The
-//! backend behind them: the menu's own size and hotkey list, [`GameActions`] for what is done in the title.
+//! backend behind them: the menu's own size and settings, [`GameActions`] for what is done in the title.
 //!
 //! A row the game actions cannot do in this run stays on its page, dimmed, with the reason as its help (and in
 //! `ghst-trainer.log`).
@@ -56,6 +56,8 @@ pub const CRIMINAL_LABELS: [&str; 5] = [
     "4/4 - Professional",
 ];
 pub const GIVE_TO: [&str; 2] = ["On me", "On floor"];
+/// Vehicles tab > Spawn mode (v0.5.3): index 0 in front of you, 1 inside (driver's seat, engine on).
+pub const SPAWN_MODES: [&str; 2] = ["In front", "Inside"];
 /// The Population selector's choices ([`crate`] World): the game's own, then cleared roads, then the three densities.
 pub const POPULATION_LABELS: [&str; 5] = ["Game's own", "Off (cleared)", "Low", "Medium", "High"];
 pub const GRAVITY_LABELS: [&str; 4] = ["Normal", "Low", "Very low", "None"];
@@ -393,7 +395,7 @@ fn weapon_items() -> Vec<Item> {
         .pinned(),
         action(
             "weapons.loadout",
-            "Give loadout (F6)",
+            "Give loadout",
             "The weapons set in ghst-trainer.ini (or a pistol, rifles, a shotgun and an SMG), with ammo, or as pickups if Give to is On floor.",
         )
         .pinned(),
@@ -433,6 +435,15 @@ fn weapon_items() -> Vec<Item> {
 
 fn current_vehicle_items() -> Vec<Item> {
     vec![
+        Item::new(
+            "vehicles.spawn_mode",
+            "Spawn mode",
+            "In front: a spawned vehicle appears in front of you. Inside: you are put in the driver's seat with the engine running, ready to drive off (boats on the water near you, aircraft on the ground; trailers and train cars are always left in front). Applies to every spawn list (Vehicles, Motorbikes, Boats, Aircraft). Kept in ghst-trainer.ini. Left, Right or Enter flips it.",
+            Kind::Choice(&SPAWN_MODES),
+        )
+        .hide_when_searching()
+        .new_ok()
+        .new_test(),
         Item::header("hdr.vehicle.current", "Current vehicle").hide_when_searching(),
         action(
             "vehicle.repair",
@@ -513,7 +524,7 @@ pub fn pages() -> Vec<Page> {
         "Player",
         vec![
             action("player.heal", "Heal", "Full health and vitals (the game's natives; the health cheat if they did not fill it).").new_test(),
-            toggle("player.god", "God mode", "You take no damage from anything. Hotkey Shift+F10 (VIper: F9).").new_ok().new_test(),
+            toggle("player.god", "God mode", "You take no damage from anything.").new_ok().new_test(),
             toggle("player.ammo", "Infinite ammo", "No reloading, and ammo never runs out.").new_test(),
             toggle("player.stamina", "Infinite stamina", "Sprint and swim without tiring."),
             toggle("player.fast_run", "Fast run", "Sprint half again as fast.").new_test(),
@@ -545,11 +556,11 @@ pub fn pages() -> Vec<Page> {
             action(
                 "player.heat_clear",
                 "Clear wanted level and heat",
-                "Hotkey Shift+F5 (VIper: F7). Loses the police and clears the heat: your police incident, the law's records on you and your vehicle, and police reports (worldsmith by worldsmithh's way).",
+                "Loses the police and clears the heat: your police incident, the law's records on you and your vehicle, and police reports (worldsmith by worldsmithh's way).",
             )
             .new_ok()
             .new_test(),
-            toggle("player.never_wanted", "Never wanted", "The police never come after you. Hotkey Shift+F6 (VIper: F8).").new_test(),
+            toggle("player.never_wanted", "Never wanted", "The police never come after you.").new_test(),
             Item::header("hdr.player.more", "More (v0.4.0)"),
             toggle("more.invisible", "Invisible", "Nobody sees you.").new_ok(),
             toggle("more.police_ignore", "Police ignore you", "The police look the other way.").new_test(),
@@ -699,10 +710,10 @@ pub fn pages() -> Vec<Page> {
         )
         .new_test(),
         page("go.time", "Time of day", "Any hour, an hour on or back, the PC's clock.", TIME),
-        action("world.inspect", "Inspect (F12)", "Writes what the trainer sees of you and the world to ghst-trainer.log."),
-        action("world.companion", "Spawn companion (F10)", "A person ahead of you, facing you."),
-        action("world.prop", "Spawn prop (F11)", "A prop on the ground ahead of you."),
-        action("world.look", "What am I looking at (Shift+F12)", "What lies straight ahead of you."),
+        action("world.inspect", "Inspect", "Writes what the trainer sees of you and the world to ghst-trainer.log."),
+        action("world.companion", "Spawn companion", "A person ahead of you, facing you."),
+        action("world.prop", "Spawn prop", "A prop on the ground ahead of you."),
+        action("world.look", "What am I looking at", "What lies straight ahead of you."),
         action("more.sunrise", "Sunrise", "The time of day to 6:00.").new_ok(),
         Item::new(
             "more.population",
@@ -829,15 +840,17 @@ pub fn pages() -> Vec<Page> {
             toggle(
                 "settings.previews",
                 "Previews",
-                "On by default. While a vehicle or weapon row is highlighted, a picture box under the menu shows it. Pictures are PNG or JPG files in ghst-previews\\vehicles\\<model> and ghst-previews\\weapons\\<name> beside the DLL. The picture pack is an optional separate download (ghst-previews.zip) on the release page: extract it into the mods folder so you get mods\\ghst-previews\\... Nothing is spawned in the game.",
+                "On by default. While a vehicle or weapon row is highlighted, a picture box under the menu shows it. Pictures are PNG or JPG files in ghst-previews\\vehicles\\<model> and ghst-previews\\weapons\\<name> beside the DLL. The picture pack is an optional separate download (ghst-previews.zip) on the release page: extract it into the mods folder so you get mods\\ghst-previews\\... The box itself spawns nothing (Ghost preview, below, is the in-world copy).",
             )
             .new_ok()
             .new_test(),
-            action(
-                "settings.hotkeys",
-                "Hotkeys",
-                "The keys in use (change them in ghst-trainer.ini beside the DLL).",
-            ),
+            toggle(
+                "settings.ghost",
+                "Ghost preview",
+                "On by default. While you browse a spawn list (Vehicles, Motorbikes, Boats, Aircraft), a see-through, frozen copy of the highlighted vehicle stands in front of you: no collision, can't be hurt, never spins, only one at a time. It goes when you leave the list, close the menu, get in a vehicle, die or load, and when you spawn the real one. It is made directly, not with the game's vehicle cheat, so the vehicle you spawned last stays. Trains get none. Kept in ghst-trainer.ini.",
+            )
+            .new_ok()
+            .new_test(),
             action(
                 "settings.badges",
                 "Stars",
@@ -1034,8 +1047,9 @@ fn menus_own(id: Id) -> bool {
                 | "settings.mission_patches"
                 | "world.mission_patches"
                 | "settings.previews"
+                | "settings.ghost"
+                | "vehicles.spawn_mode"
                 | "settings.about"
-                | "settings.hotkeys"
                 | "settings.badges"
         )
 }
@@ -1056,6 +1070,8 @@ impl Backend for Leonida {
             }
             "weapons.pickup" => Value::Index(usize::from(crate::config::weapon_pickups())),
             "settings.previews" => Value::Bool(knobs::PREVIEWS.load(std::sync::atomic::Ordering::Relaxed)),
+            "settings.ghost" => Value::Bool(crate::config::ghost_preview()),
+            "vehicles.spawn_mode" => Value::Index(usize::from(crate::config::spawn_inside())),
             id if menus_own(id) => Value::None,
             id => self.game.value(id),
         }
@@ -1069,6 +1085,35 @@ impl Backend for Leonida {
                     "Previews {}.",
                     if on { "on" } else { "off" }
                 )));
+            }
+            ("settings.ghost", Value::Bool(on)) => {
+                let saved = crate::config::set_ghost_preview(on)
+                    .err()
+                    .map(|why| format!(" ({why}; this session only)"))
+                    .unwrap_or_default();
+                knobs::log(&format!("ghost: Ghost preview {}{saved}", if on { "on" } else { "off" }));
+                return Ok(Some(format!("Ghost preview {}{saved}.", if on { "on" } else { "off" })));
+            }
+            ("vehicles.spawn_mode", value) => {
+                let inside = match value {
+                    Value::Index(i) => i != 0,
+                    Value::Bool(on) => on,
+                    _ => !crate::config::spawn_inside(),
+                };
+                let saved = crate::config::set_spawn_inside(inside)
+                    .err()
+                    .map(|why| format!(" ({why}; this session only)"))
+                    .unwrap_or_default();
+                knobs::log(&format!(
+                    "spawnmode: {} (saved as spawn_mode = {}){saved}",
+                    SPAWN_MODES[usize::from(inside)],
+                    crate::config::spawn_mode_word(inside)
+                ));
+                return Ok(Some(if inside {
+                    format!("Spawn mode: Inside. You'll be put in the driver's seat with the engine running{saved}.")
+                } else {
+                    format!("Spawn mode: In front. Vehicles appear in front of you{saved}.")
+                }));
             }
             ("menu.scale", Value::Number(v)) => knobs::MENU_SCALE.set(v as f32),
             ("menu.side", Value::Index(i)) => {
@@ -1105,12 +1150,6 @@ impl Backend for Leonida {
             }
             ("settings.badges", _) => {
                 return Ok(Some("Stars: green = new and checked, orange = new or changed (test it in the game), red = broken, grey = pending (waiting on something). They can combine.".into()));
-            }
-            ("settings.hotkeys", _) => {
-                return Ok(Some(format!(
-                    "F4 menu; {}.",
-                    crate::hotkeys::bindings().describe()
-                )));
             }
             ("settings.about", _) => {
                 return Ok(Some(format!(
@@ -1299,6 +1338,9 @@ mod tests {
             ]
         );
         let vehicles = labels(VEHICLES_PAGE);
+        // v0.5.3: Spawn mode is the first row of the Vehicles tab.
+        assert_eq!(vehicles[0], "Spawn mode");
+        let vehicles = &vehicles[1..];
         assert_eq!(vehicles[0], "Current vehicle");
         assert_eq!(
             &vehicles[1..7],
@@ -1542,12 +1584,6 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .contains("F4")
-        );
-        assert!(
-            b.set("settings.hotkeys", Value::None)
-                .unwrap()
-                .unwrap()
-                .contains("Shift+F10 invincible")
         );
     }
 

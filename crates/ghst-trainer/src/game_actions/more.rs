@@ -971,59 +971,102 @@ impl Game {
         }
     }
 
-    /// The trainer-spawned vehicle at `at` (just found and placed by the spawn watch), cleaned if Clean spawned cars
-    /// is on. Never fails the spawn: what went wrong is logged.
+    /// The trainer-spawned vehicle of model `key` at `at` (just found and placed by the spawn watch): cleaned if Clean
+    /// spawned cars is on, and with Spawn mode on Inside, the player put in its driver's seat with the engine running
+    /// (no walk or door animation). Trailers and train cars stay beside you. Never fails the spawn: what went wrong is
+    /// logged.
     ///
     /// # Safety
     /// As [`Game::call`].
-    pub(super) unsafe fn clean_spawned(&self, at: Option<[f32; 3]>, frame: u64) {
-        if !spawn_clean() {
+    pub(super) unsafe fn finish_spawned(&self, key: u64, at: Option<[f32; 3]>, frame: u64) {
+        let clean = spawn_clean();
+        let inside = leonida_menu::config::spawn_inside();
+        let stays = super::stays_in_front(key);
+        if !clean {
             log(&format!(
                 "update {frame}: spawnclean: off; the spawned vehicle is left as the game made it"
             ));
-            return;
         }
-        if let Some(why) = missing_of(self, &CLEAN) {
-            log(&format!("update {frame}: spawnclean: skipped: {why}"));
-            return;
-        }
-        let Some(at) = at else {
+        if !inside || stays {
             log(&format!(
-                "update {frame}: spawnclean: skipped: the spawned vehicle's position did not read"
+                "update {frame}: spawnmode: {}",
+                if inside { "inside, but trailers and train cars stay beside you" } else { "in front; you stay on foot" }
             ));
+        }
+        let inside = inside && !stays;
+        if !clean && !inside {
             return;
-        };
+        }
         // SAFETY: forwarded.
-        let Some(v) = (unsafe { self.closest_vehicle(at, SPAWN_CLEAN_RADIUS) }) else {
-            log(&format!(
-                "update {frame}: spawnclean: skipped: no vehicle reference found at the spawned vehicle's place"
-            ));
-            return;
+        let v = match unsafe { self.spawned_vehicle(at) } {
+            Ok(v) => v,
+            Err(why) => {
+                if clean {
+                    log(&format!("update {frame}: spawnclean: skipped: {why}"));
+                }
+                if inside {
+                    log(&format!("update {frame}: spawnmode: inside, but not put in: {why}"));
+                }
+                return;
+            }
         };
+        if clean {
+            if let Some(why) = missing_of(self, &CLEAN) {
+                log(&format!("update {frame}: spawnclean: skipped: {why}"));
+            // SAFETY: forwarded.
+            } else if let Err(why) = unsafe { self.clean_vehicle(v, "spawnclean", "spawned vehicle") } {
+                log(&format!("update {frame}: spawnclean: failed: {why}"));
+            }
+        }
+        if inside {
+            // SAFETY: forwarded.
+            let line = match unsafe { self.put_inside(v) } {
+                Ok(()) => "inside: put in the driver's seat, engine running".to_string(),
+                Err(why) => format!("inside, but not put in: {why}"),
+            };
+            log(&format!("update {frame}: spawnmode: {line}"));
+        }
+    }
+
+    /// The script reference of the vehicle the spawn watch just placed at `at`: the closest vehicle there, at that very
+    /// place, and not the one you are in.
+    ///
+    /// # Safety
+    /// As [`Game::call`].
+    unsafe fn spawned_vehicle(&self, at: Option<[f32; 3]>) -> Result<H, String> {
+        let at = at.ok_or("the spawned vehicle's position did not read")?;
+        // SAFETY: forwarded.
+        let v = unsafe { self.closest_vehicle(at, SPAWN_CLEAN_RADIUS) }
+            .ok_or("no vehicle reference found at the spawned vehicle's place")?;
         // SAFETY: forwarded; only the car found at the spawned car's own place is touched, never the player's.
         let own = unsafe { self.ped_h().ok().and_then(|me| self.vehicle_h(me)) };
         if own == Some(v) {
-            log(&format!(
-                "update {frame}: spawnclean: skipped: the vehicle found is the one you are in, not the spawned one"
-            ));
-            return;
+            return Err("the vehicle found is the one you are in, not the spawned one".into());
         }
         // SAFETY: forwarded.
         match unsafe { self.coords_of(v) } {
             Ok(there)
-                if len3([there[0] - at[0], there[1] - at[1], there[2] - at[2]])
-                    <= SPAWN_CLEAN_MATCH => {}
-            other => {
-                log(&format!(
-                    "update {frame}: spawnclean: skipped: the vehicle found is not at the spawned car's place ({other:?})"
-                ));
-                return;
+                if len3([there[0] - at[0], there[1] - at[1], there[2] - at[2]]) <= SPAWN_CLEAN_MATCH =>
+            {
+                Ok(v)
             }
+            other => Err(format!("the vehicle found is not at the spawned car's place ({other:?})")),
         }
-        // SAFETY: forwarded.
-        if let Err(why) = unsafe { self.clean_vehicle(v, "spawnclean", "spawned vehicle") } {
-            log(&format!("update {frame}: spawnclean: failed: {why}"));
+    }
+
+    /// Spawn inside: the player warped into the driver's seat (seat -1, as Enter nearest vehicle) and the engine started
+    /// at once (VIper's SET_VEHICLE_ENGINE_ON arguments).
+    ///
+    /// # Safety
+    /// As [`Game::call`].
+    unsafe fn put_inside(&self, v: H) -> Result<(), String> {
+        // SAFETY: forwarded; each native with its NativeDB slots.
+        unsafe {
+            let me = self.ped_h()?;
+            self.call(N::SET_PED_INTO_VEHICLE, &[me[0], me[1], v[0], v[1], u64::from(-1i32 as u32)])?;
+            self.native(super::viper::SET_VEHICLE_ENGINE_ON, &[v[0], v[1], 1, 1, 0])?;
         }
+        Ok(())
     }
 
     /// Does a v0.4.0 row once (an action, a number given, a toggle switched on).

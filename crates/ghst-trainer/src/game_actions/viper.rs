@@ -37,7 +37,7 @@ const SET_PED_CAN_RAGDOLL: u64 = super::nat::N::SET_PED_CAN_RAGDOLL.hash;
 const GET_PLAYER_VEHICLE: u64 = 0x4696_A1E6_56B0_C1F5;
 const VEHICLE_SEAT_OCCUPANT: u64 = 0x8F49_AC99_44BF_22DD;
 const GET_VEHICLE_MAX_PASSENGERS: u64 = 0xEA19_D1F9_563A_A0E3;
-const SET_VEHICLE_ENGINE_ON: u64 = 0x3465_D187_49B3_05EB;
+pub(super) const SET_VEHICLE_ENGINE_ON: u64 = 0x3465_D187_49B3_05EB;
 const IS_VEHICLE_ENGINE_ON: u64 = 0xD336_13CF_E552_CF8A;
 const MODIFY_VEHICLE_TOP_SPEED: u64 = 0x8B35_3295_CA52_6C73;
 // v0.4.0 fix: VIper's 0xAB0EAE71BC5183FC (`game.rs:2302`) is SKIP_TIME_IN_PLAYBACK_RECORDED_VEHICLE in the NativeDB;
@@ -94,7 +94,7 @@ pub const KEEP_EVERY: u64 = 60;
 /// The engine's state as last read (the menu's thread may not call a native).
 static ENGINE_ON: AtomicBool = AtomicBool::new(false);
 
-/// `ghst-trainer.ini`, for the loadout and F5's vehicle.
+/// `ghst-trainer.ini`, for the loadout.
 static CONFIG: OnceLock<Config> = OnceLock::new();
 
 pub fn configure(config: Config) {
