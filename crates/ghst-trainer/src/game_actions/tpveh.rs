@@ -130,7 +130,9 @@ impl Game {
             }
             let (at, heading) = node_target(pos, heading);
             let before = self.position_of(veh);
-            self.set_position(veh, at, true)
+            // The SET_ENTITY_COORDS native by the vehicle's handle first (it works for every class); the engine's
+            // own setter refuses a class whose setter VIper does not know, which stopped this row before v0.5.5.
+            self.move_vehicle(Some(veh), Some(vref), at, true)
                 .map_err(|w| format!("tpveh: the vehicle could not be moved: {w}"))?;
             let turned = self
                 .native(super::viper::SET_ENTITY_HEADING, &[vref[0], vref[1], u64::from(heading.to_bits())])
