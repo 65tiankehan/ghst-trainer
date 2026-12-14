@@ -29,6 +29,8 @@ pub mod overlay;
 pub mod place;
 #[cfg(windows)]
 mod single;
+#[cfg(windows)]
+mod sixm;
 pub mod vehicles;
 
 #[cfg(windows)]
@@ -146,6 +148,7 @@ mod dll {
         load_config(&dir);
         leonida_menu::picture::set_dir(&dir);
         keys::install();
+        crate::sixm::start();
         game_actions::provide();
         knobs::provide_player(PlayerHook {
             ready: game_actions::teleports_ready,

@@ -1085,6 +1085,7 @@ impl Game {
                 }
                 Err(why) => {
                     log(&format!("update {frame}: {request:?} not done: {why}"));
+                    leonida_menu::sixm::note_request_failed(&format!("{request:?}"), &why);
                     if matches!(
                         request,
                         Request::Spawn(_)
@@ -1125,6 +1126,7 @@ impl Game {
                 Ok(line) => log(&format!("update {frame}: {line}")),
                 Err(why) => {
                     log(&format!("update {frame}: held spawn not done: {why}"));
+                    leonida_menu::sixm::note_request_failed("held spawn", &why);
                     knobs::notify(why, true);
                 }
             }
