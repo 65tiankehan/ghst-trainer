@@ -2328,6 +2328,50 @@ impl Crc32 {
     }
 }
 
+
+/// The speedometer panel (v0.5.4): the preview box's look made small, at scale 1.
+pub const SPEEDO_W: f32 = 168.0;
+pub const SPEEDO_H: f32 = 108.0;
+const SPEEDO_HEAD: f32 = 34.0;
+
+/// Paints the speedometer: the ring, the ink, the header with SPEED and MPH and its ecto line, the number in the
+/// display face. Premultiplied RGBA, (width, height, pixels).
+pub fn paint_speedo(fonts: &Fonts, number: &str) -> (u32, u32, Vec<u8>) {
+    let s = fonts.scale;
+    let f = |v: f32| v * s;
+    let stroke = |t: f32| (t * s).round().max(1.0);
+    let a_fac = crate::knobs::MENU_OPACITY.get().clamp(0.80, 1.0) / 0.90;
+    let ring = stroke(RING);
+    let (bw, bh) = (f(SPEEDO_W).round(), f(SPEEDO_H).round());
+    let (w, h) = ((bw + 2.0 * ring) as u32, (bh + 2.0 * ring) as u32);
+    let mut c = Canvas::new(w, h);
+    let (bx, by) = (ring, ring);
+    let one = stroke(1.0);
+    let radius = f(T.radius_panel);
+    let head = f(SPEEDO_HEAD);
+    let head_bot = scale_alpha(T.head_bot, a_fac);
+    c.rrect_outline(bx - one, by - one, bw + 2.0 * one, bh + 2.0 * one, radius + one, one, T.ring);
+    c.rrect_grad_v(bx, by, bw, bh, radius, scale_alpha(T.ink_top, a_fac), scale_alpha(T.ink_bot, a_fac));
+    c.rrect_grad_v(bx, by, bw, head, radius, scale_alpha(T.head_top, a_fac), head_bot);
+    c.fill(bx as i32, (by + head - f(12.0)) as i32, (bx + bw) as i32, (by + head) as i32, head_bot);
+    let line_y = (by + head - one) as i32;
+    for x in 0..bw as i32 {
+        let a = 0.85 * (1.0 - x as f32 / (bw - 1.0).max(1.0));
+        c.fill(bx as i32 + x, line_y, bx as i32 + x + 1, line_y + stroke(2.0) as i32, fade(T.ecto, a));
+    }
+    let cap_top = |atlas: &Atlas| atlas.glyph('P').map_or(atlas.ascent, |g| g.top);
+    let label_y = (by + (head - f(T.caption_px)) / 2.0) as i32 + cap_top(&fonts.bold) - one as i32;
+    c.text(&fonts.bold, (bx + f(16.0)) as i32, label_y, "SPEED", T.mist, true, None, 0);
+    let unit = "MPH";
+    let uw = fonts.bold.measure(unit);
+    c.text(&fonts.bold, (bx + bw - f(16.0)) as i32 - uw, label_y, unit, T.mist, true, None, 0);
+    let nw = fonts.display.measure(number);
+    let body_mid = by + head + (bh - head) / 2.0;
+    let ny = (body_mid - f(T.title_px) / 2.0) as i32 + cap_top(&fonts.display) / 2;
+    c.text(&fonts.display, (bx + (bw - nw as f32) / 2.0) as i32, ny, number, T.bone, true, None, 0);
+    (w, h, c.px)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2517,6 +2561,31 @@ mod tests {
             write_png(std::path::Path::new(&out), l.width, l.height, &rgb).unwrap();
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_speedometer_is_a_small_panel_in_the_menus_look() {
+        let fonts = Fonts::new(&Dots, 1.0);
+        let (w, h, px) = paint_speedo(&fonts, "88");
+        assert_eq!((w, h), (SPEEDO_W as u32 + 2, SPEEDO_H as u32 + 2));
+        assert_eq!(px.len(), (w * h * 4) as usize);
+        // The corner outside the rounded ring is clear; the middle of the body is inked.
+        assert_eq!(px[3], 0);
+        let mid = ((h / 2 * w + 8) * 4) as usize;
+        assert!(px[mid + 3] > 100, "{:?}", &px[mid..mid + 4]);
+        if let Some(out) = std::env::var_os("GHST_SPEEDO_PNG") {
+            let mut rgb = Vec::with_capacity(px.len());
+            for p in px.chunks(4) {
+                let a = u32::from(p[3]);
+                for (c, under) in p[..3].iter().zip([40u32, 52, 60]) {
+                    rgb.push((u32::from(*c) + under * (255 - a) / 255).min(255) as u8);
+                }
+                rgb.push(255);
+            }
+            write_png(std::path::Path::new(&out), w, h, &rgb).unwrap();
+        }
+        let (w2, _, _) = paint_speedo(&Fonts::new(&Dots, 2.0), "88");
+        assert_eq!(w2, (SPEEDO_W * 2.0) as u32 + 4);
     }
 
     #[test]

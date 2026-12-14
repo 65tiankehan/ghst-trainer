@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use leonida_menu::knobs;
 use leonida_menu::model::Value;
-use leonida_menu::tree::{ATTRIBUTE_LABELS, GRAVITY_LABELS, POPULATION_LABELS, WEAPON_SETS};
+use leonida_menu::tree::{self, ATTRIBUTE_LABELS, GRAVITY_LABELS, POPULATION_LABELS, WEAPON_SETS};
 
 use super::nat::{self, N, f, out_f, out_i, out_v3, v3};
 use super::{Game, joaat};
@@ -99,13 +99,7 @@ pub enum M {
 }
 
 /// Customize rows no native of this game's table can do: shown dimmed, with why.
-pub const NO_NATIVE: &str = "Not in this game: the GTA VI native table (NativeDB, 6829 natives for 1.0.2.1) has no setter for this (no vehicle colour, mod, tint or wheel natives).";
-
-/// The neon rows: v0.4.2's single Neon toggle called SUPPRESS_NEONS_ON_VEHICLE (inferred-medium), which hides neons
-/// and cannot turn one on, so "Neon on" did nothing visible. The table has no native to turn a zone (front, sides,
-/// rear) on or to set a neon colour; VIper's `Vehicle::set_neon_color` is only an open feature request
-/// (`README.md`, "Requesting Missing VIper APIs"), and gta6master, KillianG and fro-trainer have no neon at all.
-pub const NO_NEON: &str = "Not in this game yet: the GTA VI native table (NativeDB, 6829 natives for 1.0.2.1) has no native to turn a neon zone (front, sides, rear) on or to set a neon colour, and no trainer we may read has one. Dimmed until one is verified.";
+pub const NO_NATIVE: &str = "Dimmed: no verified way to do this in this game yet.";
 
 /// The old headlight tint row: `_SET_LIGHTS_COLOR_FOR_ENTITY` (NativeDB confidence "guide") sets the lights' colour,
 /// not neon. v0.4.2's log ends right after the fifth change (Black, Red, Orange, Yellow, Green) with the game gone.
@@ -114,12 +108,12 @@ pub const NO_LIGHT_COLOUR: &str = "Dimmed: this row set the headlight colour (no
 /// Why a Customize row is dimmed, if it is: no native in this game, or a native not yet verified.
 pub fn no_native_why(id: &str) -> Option<&'static str> {
     match id {
-        "custom.neon_front" | "custom.neon_sides" | "custom.neon_rear" | "custom.neon_colour" => {
-            Some(NO_NEON)
-        }
+        "custom.neon_front" | "custom.neon_sides" | "custom.neon_rear" => Some(tree::NEON_WHY),
         "custom.light_colour" => Some(NO_LIGHT_COLOUR),
-        "custom.max_all" | "custom.wheels" | "custom.primary" | "custom.secondary"
-        | "custom.random" | "custom.stock" | "custom.tint" => Some(NO_NATIVE),
+        "custom.stock" => Some(tree::STOCK_WHY),
+        "custom.siren" => Some(tree::SIREN_WHY),
+        // v0.5.4: the rest of Customize goes through the add native (the kit module); these stay out of its reach.
+        "custom.livery" | "custom.body" | "custom.plates" | "custom.horn" => Some(tree::PART_ROUTINE_WHY),
         _ => None,
     }
 }
@@ -695,7 +689,7 @@ impl Game {
 
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn ped_h(&self) -> Result<H, String> {
+    pub(super) unsafe fn ped_h(&self) -> Result<H, String> {
         // SAFETY: forwarded; PLAYER_PED_ID takes nothing.
         let r = unsafe { self.call(N::PLAYER_PED_ID, &[]) }?;
         nonzero([r[0], r[1]]).ok_or_else(|| "there is no player".into())
@@ -705,7 +699,7 @@ impl Game {
     ///
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn vehicle_h(&self, me: H) -> Option<H> {
+    pub(super) unsafe fn vehicle_h(&self, me: H) -> Option<H> {
         // SAFETY: forwarded; GET_VEHICLE_PED_IS_USING (ped, false).
         let r = unsafe { self.call(N::GET_VEHICLE_PED_IS_USING, &[me[0], me[1], 0]) }.ok()?;
         nonzero([r[0], r[1]])
@@ -713,7 +707,7 @@ impl Game {
 
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn need_vehicle(&self) -> Result<(H, H), String> {
+    pub(super) unsafe fn need_vehicle(&self) -> Result<(H, H), String> {
         // SAFETY: forwarded.
         let me = unsafe { self.ped_h() }?;
         let v = unsafe { self.vehicle_h(me) }.ok_or("you're not in a vehicle")?;
@@ -724,7 +718,7 @@ impl Game {
     ///
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn mover_h(&self) -> Result<H, String> {
+    pub(super) unsafe fn mover_h(&self) -> Result<H, String> {
         // SAFETY: forwarded.
         let me = unsafe { self.ped_h() }?;
         Ok(unsafe { self.vehicle_h(me) }.unwrap_or(me))
@@ -732,7 +726,7 @@ impl Game {
 
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn coords_of(&self, e: H) -> Result<[f32; 3], String> {
+    pub(super) unsafe fn coords_of(&self, e: H) -> Result<[f32; 3], String> {
         // SAFETY: forwarded; GET_ENTITY_COORDS (entity, false).
         let p = out_v3(&unsafe { self.call(N::GET_ENTITY_COORDS, &[e[0], e[1], 0]) }?);
         if p.iter().all(|c| c.is_finite() && c.abs() < 1.0e6) {
@@ -746,7 +740,7 @@ impl Game {
     ///
     /// # Safety
     /// As [`Game::call`].
-    unsafe fn put(&self, e: H, p: [f32; 3]) -> Result<(), String> {
+    pub(super) unsafe fn put(&self, e: H, p: [f32; 3]) -> Result<(), String> {
         if !p.iter().all(|c| c.is_finite()) {
             return Err("the place is not a number".into());
         }
@@ -1888,19 +1882,15 @@ mod tests {
 
     #[test]
     fn neon_and_light_colour_rows_are_dimmed_and_call_nothing() {
-        for id in [
-            "custom.neon_front",
-            "custom.neon_sides",
-            "custom.neon_rear",
-            "custom.neon_colour",
-        ] {
+        for id in ["custom.neon_front", "custom.neon_sides", "custom.neon_rear"] {
             assert!(feat(id).is_none(), "{id} must not route to a native");
-            assert_eq!(no_native_why(id), Some(NO_NEON));
+            assert_eq!(no_native_why(id), Some(tree::NEON_WHY));
         }
+        assert!(!no_native("custom.neon_colour") && super::super::kit::feat("custom.neon_colour").is_some());
         assert!(feat("custom.light_colour").is_none());
         assert_eq!(no_native_why("custom.light_colour"), Some(NO_LIGHT_COLOUR));
         assert!(feat("more.neon").is_none() && feat("more.light_colour").is_none());
-        assert_eq!(no_native_why("custom.tint"), Some(NO_NATIVE));
+        assert!(!no_native("custom.tint"));
         assert!(!no_native("player.god"));
     }
 
@@ -1915,7 +1905,11 @@ mod tests {
                 assert!(feat(item.id).is_some(), "{} has no route", item.id);
             }
             if item.id.starts_with("custom.") {
-                assert!(no_native(item.id), "{}", item.id);
+                assert!(
+                    no_native(item.id) != super::super::kit::feat(item.id).is_some(),
+                    "{} must be dimmed or routed to the add native, not both",
+                    item.id
+                );
             }
         }
         let mut seen = [false; SLOTS];

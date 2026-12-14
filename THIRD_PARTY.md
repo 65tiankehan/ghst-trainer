@@ -1,4 +1,4 @@
-# Third-party material in GHST Trainer v0.4.0
+# Third-party material in GHST Trainer (from v0.4.0; v0.5.4 rows added)
 
 GHST Trainer is GPL-3.0-or-later. What it takes from other projects, and under which license, is below; the older
 credits (Mandy, VIper, kylepelham/El1xr, KillianG/gta6-mod-sdk, the scripthook-vi NativeDB) are in
@@ -11,9 +11,14 @@ GPL-3.0) or from modpapi/scripthook-vi's code (no license); its NativeDB data is
 | [oakboat/gta6master](https://github.com/oakboat/gta6master), Copyright (c) 2026 gta6master contributors | MIT | The money path (offsets, request layout, batches and read-back: `src/player_progress.cpp:96-268`), the attribute rank and statistic hashes (`:17-27, 162-174`), the nitrous part and fill hashes and the breath value (`src/trainer_features.cpp`), SET_PED_CAN_RAGDOLL's hash. Re-written in Rust. | `game_actions/risky.rs`, `more.rs`, `nat.rs` |
 | [tsuremen2/MandyMenu](https://github.com/tsuremen2/MandyMenu) | GPL-3.0-or-later | The model request before a spawn and the warning not to poll HAS_MODEL_LOADED off a script (`src/spawn.rs:536-552`), the health cheat's handler address (compared in the log only), the game's 6-star cap (`spawn.rs:55`). | `game_actions.rs` (spawn hold), `fixes.rs` |
 | [viper-community/viper](https://github.com/viper-community/viper) | GPL-3.0-or-later | As before (NOTICE.md); its cutscene force path is now also used as Skip cutscene's fallback. | `viper.rs`, `viper_port.rs` |
+| [Nihtmaere/Octane](https://github.com/Nihtmaere/Octane), Copyright (c) 2026 Nihtmaere | MIT | v0.5.4: the bank deposit (`src/cash.cpp` payBank: addresses, their bytes, the transaction steps, reason 0xBC9403C8) and the unlock table method (`src/unlocks.cpp`: addresses, bytes, kinds, paid award lists, per-frame limits). Re-written in Rust. | `game_actions/kit/{bank,unlocks}.rs` |
+| [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene), Copyright (c) 2026 ACDevkit and the Kerosene contributors | MIT | v0.5.4: the deposit reason and fuel natives (minimum fuel level as infinite fuel), the part names on the Customize rows, the siren finding. Re-written in Rust. | `game_actions/kit.rs`, `nat.rs`, `leonida-menu/src/parts_data.rs` |
+| [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) | MIT | v0.5.4: the add / remove part natives and part ids behind Customize. | `game_actions/kit.rs`, `parts_data.rs` |
+| worldsmith by worldsmithh ([WorldSmithTrainerVI](https://github.com/worldsmithh/WorldSmithTrainerVI); read in the fork Zyder99/worldsmith-prone-firing, commit `68bdaec`) | GPL-3.0-or-later | v0.5.4: the garage method only (`core/src/garage.rs`: where the inventory keeps the vehicle slots, the item layout, the spec item name). Re-implemented; no code copied. | `game_actions/kit/garage.rs` |
+| kk-nice, [ghstace/ghst-trainer PR #18](https://github.com/ghstace/ghst-trainer/pull/18) | GPL-3.0-or-later (contributed to this project) | v0.5.4: Teleport to waypoint with the vehicle: the vehicle-handle fallback, land vehicles on the ground, boats onto water. Adapted (30 m and driver checks added, the aircraft branch left out). | `game_actions/ground.rs` |
 | NativeDB (in ViceHook's `data/` and modpapi/scripthook-vi's `names/`) | CC BY 4.0 | Native names, hashes and argument counts for build 1794606036 (1.0.2.1). | `nat.rs` |
 
-MIT notice (ViceHook, gta6master):
+MIT notice (ViceHook, gta6master, Octane, Kerosene):
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 > documentation files (the "Software"), to deal in the Software without restriction, including without limitation

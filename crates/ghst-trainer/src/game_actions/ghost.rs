@@ -38,7 +38,7 @@ fn glog(line: &str) {
 
 /// A vehicle params block (VIper's `VehicleParams`): the world entity manager keeps a pointer to it for a while.
 #[repr(C, align(32))]
-struct Params([u8; vp::SIZE]);
+pub(super) struct Params([u8; vp::SIZE]);
 
 /// The ghost that exists.
 struct Shown {
@@ -398,7 +398,7 @@ impl Game {
         }
     }
 
-    fn delete_vehicle_ptr(&self, veh: usize) -> bool {
+    pub(super) fn delete_vehicle_ptr(&self, veh: usize) -> bool {
         let Ok(f) = self.eng(Engine::VehicleDelete) else {
             return false;
         };
@@ -412,7 +412,7 @@ impl Game {
     ///
     /// # Safety
     /// On the title's thread, from the deferred call; the model loaded.
-    unsafe fn create_vehicle(
+    pub(super) unsafe fn create_vehicle(
         &self,
         id: u32,
         at: [f32; 3],
@@ -501,7 +501,7 @@ impl Game {
     ///
     /// # Safety
     /// On the title's thread, from the deferred call; `veh` live.
-    unsafe fn add_to_world(&self, veh: usize) -> bool {
+    pub(super) unsafe fn add_to_world(&self, veh: usize) -> bool {
         if mem::read_u64(veh + eng::ENTITY_PHYSICS_INST).unwrap_or(0) == 0 {
             return false;
         }
@@ -527,7 +527,7 @@ impl Game {
     ///
     /// # Safety
     /// On the title's thread; `params` constructed by `VehParamsCtor` and no longer held by the world manager.
-    unsafe fn release_params(&self, mut params: Box<Params>) {
+    pub(super) unsafe fn release_params(&self, mut params: Box<Params>) {
         let (Ok(sub_dtor), Ok(release), Ok(free)) = (
             self.eng(Engine::VehParamsSubDtor),
             self.eng(Engine::VehParamsRelease),

@@ -15,6 +15,11 @@ use std::sync::OnceLock;
 use crate::actions::GameActions;
 use crate::catalog::{VEHICLES, WEAPONS};
 use crate::classes::{Class, Group, class_of, group_of};
+use crate::kit::{
+    BRAKE_LABELS, BUCKME_PRESETS, ENGINE_LABELS, NEON_LABELS, PAINT_1_LABELS, PAINT_2_LABELS,
+    PAINT_3_LABELS, RIM_PREFIX, SUSPENSION_LABELS, TINT_LABELS,
+    TRANSMISSION_LABELS, WHEEL_LABELS,
+};
 use crate::knobs;
 use crate::model::{Backend, Id, Item, Kind, Page, Value};
 use crate::peds::{self, PEDS, PINNED};
@@ -36,7 +41,8 @@ const INFO: usize = 13;
 const ATTRIBUTES: usize = 14;
 const MONEY: usize = 15;
 const VEHICLE_MORE: usize = 16;
-const PAGES: usize = VEHICLE_MORE + 1;
+const RIMS_PAGE: usize = 17;
+const PAGES: usize = RIMS_PAGE + 1;
 const TABS: usize = SETTINGS + 1;
 
 pub const SIDE_LABELS: [&str; 2] = ["Right", "Left"];
@@ -62,7 +68,7 @@ pub const SPAWN_MODES: [&str; 2] = ["In front", "Inside"];
 pub const POPULATION_LABELS: [&str; 5] = ["Game's own", "Off (cleared)", "Low", "Medium", "High"];
 pub const GRAVITY_LABELS: [&str; 4] = ["Normal", "Low", "Very low", "None"];
 pub const LIGHT_LABELS: [&str; 3] = ["Normal", "Always on", "Off"];
-/// Preset colours for the cosmetic rows (name, r, g, b).
+/// Preset colours for the (dimmed) light colour row (name, r, g, b).
 pub const PALETTE: [(&str, u8, u8, u8); 8] = [
     ("White", 240, 240, 240),
     ("Black", 10, 10, 10),
@@ -82,7 +88,6 @@ const PALETTE_LABELS: [&str; 8] = {
     }
     out
 };
-pub const TINT_LABELS: [&str; 4] = ["None", "Light", "Dark", "Limo"];
 /// Money amounts for Player > Money (ONLINE/RISKY).
 /// Player > Money: the preset buttons (acedeeno, v0.5.0): (row id, label, amount). Each adds its amount at once.
 pub const MONEY_PRESETS: [(&str, &str, i64); 8] = [
@@ -96,10 +101,16 @@ pub const MONEY_PRESETS: [(&str, &str, i64); 8] = [
     ("money.add.1000000", "+$1,000,000", 1_000_000),
 ];
 
-/// Help of the neon rows, which are dimmed: the game's native table has no neon enable or colour native.
-const NEON_WHY: &str = "Dimmed until verified: this game's native table (NativeDB 1.0.2.1) has no native to turn a neon zone on or to set a neon colour (only SUPPRESS_NEONS_ON_VEHICLE, which hides neons). Front, sides and rear need three such natives.";
-/// Help of the light colour row, dimmed after v0.4.2's crash.
-const LIGHT_WHY: &str = "Dimmed: it set the headlight colour (not neon) through an unverified native, and the game crashed after the fifth change in v0.4.2.";
+/// Help of the neon zone rows, which stay dimmed: the game's neon is one kit for the whole car (Neon kit, below).
+pub const NEON_WHY: &str = "Dimmed: this game's neon is one kit that lights every zone at once (Neon kit below). No part for the front, sides or rear alone is known, so these can't be set apart.";
+/// Help of the light colour row, still dimmed after v0.4.2's crash.
+pub const LIGHT_WHY: &str = "Dimmed: v0.4.2 set the headlight colour through an unverified native and the game crashed after the fifth change. The game has a Headlight Tint part slot, but its part ids aren't known, so there is no other safe way yet.";
+/// Help of the dimmed Stock row.
+pub const STOCK_WHY: &str = "Dimmed: putting the factory look back means taking parts off, and the game's remove native ignores the parts a paint or neon kit stands for.";
+/// Help of the dimmed Siren row.
+pub const SIREN_WHY: &str = "Dimmed: the game's siren is four parts that only go on through its internal part routine (Kerosene found the add native refuses them outside a police car's kit). GHST doesn't call that routine blind.";
+/// Help of the Customize rows that need the game's own part routine (not the add native), which GHST doesn't call.
+pub const PART_ROUTINE_WHY: &str = "Dimmed: these parts aren't in the add native's reach (their ids aren't known, or the game refuses them outside the car's own kit). Fitting them needs the game's internal part routine with its item definitions, which GHST doesn't call blind.";
 /// gta6master's attribute names (`src/app.cpp:528`), in its order.
 pub const ATTRIBUTE_LABELS: [&str; 4] = ["Health", "Stamina", "Melee", "Focus"];
 /// ViceMenu's cheat weapon sets (`menu/menu.cpp:110-112`): row id, label, the collection's name.
@@ -572,6 +583,7 @@ pub fn pages() -> Vec<Page> {
             action("more.armour", "Refill vitals and armour", "Every vital (health, stamina, armour) to its maximum.").new_ok(),
             toggle("more.explosive", "Explosive bullets", "What you shoot at blows up.").new_ok(),
             toggle("more.one_shot", "One-shot kills", "People you shoot at go down at once.").new_ok(),
+            toggle("player.regen", "Health regen", "While on, your health refills by itself: 5% of your maximum every half second while you're hurt. The game's own health natives.").new_test(),
             page("go.attributes", "Attributes", "Lucia's and Jason's attribute ranks (gta6master's way).", ATTRIBUTES).new_test(),
             page("go.money", "Money (ONLINE/RISKY)", "Preset amounts, added at once; past $20,000 the wallet limit is lifted first. On unless money = no under [risky] in ghst-trainer.ini.", MONEY).new_test(),
         ],
@@ -626,8 +638,9 @@ pub fn pages() -> Vec<Page> {
             action(
                 "world.waypoint",
                 "Teleport to waypoint",
-                "Takes you to the waypoint on your map.",
-            ),
+                "Takes you to the waypoint on your map. v0.5.4: while you drive a car, bike or truck it comes with you (also on Larp), and a boat is put on open water at the waypoint (it refuses if there is none). Not while you're a passenger, in an aircraft or a train. Adapted from kk-nice's pull request #18.",
+            )
+            .new_test(),
             action(
                 "teleport.vehicle_waypoint",
                 "Teleport vehicle to waypoint",
@@ -641,6 +654,12 @@ pub fn pages() -> Vec<Page> {
                 "Saved position",
                 "Back to the remembered place.",
             ),
+            action(
+                "teleport.undo",
+                "Undo teleport",
+                "Back to where you were before your last teleport (any Teleport row). Press again to go back to where you undid it from. Moves you, not your vehicle.",
+            )
+            .new_test(),
             action("teleport.forward", "Forward 10 m", "A short hop forward."),
             action(
                 "more.tp_fwd50",
@@ -891,7 +910,18 @@ pub fn pages() -> Vec<Page> {
         Item::new("more.nos_strength", "NOS strength", "How hard NOS pushes.", Kind::Number { min: 1.0, max: 10.0, step: 1.0, decimals: 0, suffix: "" }).new_test(),
         toggle("more.juggernaut", "JUGGERNAUT", "While you are driving: your vehicle takes no damage and throws the cars it meets out of the way (within 8 m). v0.4.6: wakes a car before pushing it; the log says what it did.").new_test(),
         Item::new("more.juggernaut_strength", "JUGGERNAUT strength", "How hard other cars are thrown (used while JUGGERNAUT is on).", Kind::Number { min: 1.0, max: 10.0, step: 1.0, decimals: 0, suffix: "" }).new_test(),
-        page("go.customize", "Customize", "Nitrous, performance and simple cosmetics.", CUSTOMIZE).new_test(),
+        page("go.customize", "Customize", "Nitrous, performance, paint, tint, neon, wheels and rims for the vehicle you're in.", CUSTOMIZE).new_test(),
+        Item::header("hdr.vehicle.mycars", "My cars"),
+        action("garage.list", "List my cars", "Read-only: writes the cars you own (model, garage slot, record) and how many to ghst-trainer.log (lines start garage:), and says the count. Changes nothing. The way worldsmith by worldsmithh reads the garage, written anew for GHST.").new_ok().new_test(),
+        action("garage.spawn_all", "Spawn all my cars around me", "Brings every car you own (up to 40) in a ring around you, spaced by how many there are, nose to the middle: a few a frame, each model loaded first. Each is made directly (as the ghost preview makes its car), so the car you spawned last stays, and is then linked to its garage record so it is your car with its look; where the game refuses the link it is still the same model. Clear my spawned cars removes them. Back up your save first.").new_ok().new_test(),
+        action("garage.clear", "Clear my spawned cars", "Removes the cars Spawn all my cars around me made that are still there (not the one you're in). Your garage list is not touched.").new_ok().new_test(),
+        Item::header("hdr.vehicle.fuel", "Fuel & gauges"),
+        action("fuel.refuel", "Refuel", "Fills the tank of the vehicle you're in (the game's own fuel natives, Kerosene's way).").new_ok().new_test(),
+        toggle("fuel.infinite", "Infinite fuel", "The tank of the vehicle you're in can't run down; the car you leave burns fuel again, and so does this one when you turn it off.").new_ok().new_test(),
+        toggle("vehicle.speedo", "Speedometer", "While on, a small speed panel (mph) sits at the bottom right of the game while you're in a vehicle and the menu is closed. The game's own speed reading.").new_ok().new_test(),
+        Item::header("hdr.vehicle.unlocks", "Unlocks"),
+        action("unlock.all", "Unlock all car parts & weapons", "Opens the vehicle parts and the weapons and attachments the game keeps for a race, a challenge or the story, in the mod shops and gun stores (Octane's way: the game's own reward routine). Your challenges are not completed; paid-edition items are left alone. Tested only in Octane's simulator, not in the game: BACK UP YOUR SAVE FIRST. Loading a save locks them again.").new_ok().new_test(),
+        toggle("unlock.keep", "Keep them unlocked", "While on, looks every 10 s and opens again what a loaded save locked. Off stops looking; what was opened stays until a save is loaded.").new_ok().new_test(),
         ],
         searchable: false,
         tab: false,
@@ -905,37 +935,53 @@ pub fn pages() -> Vec<Page> {
                 "Fits the game's nitrous part to the vehicle you're in and keeps it full while on (gta6master's way).",
             )
             .new_test(),
-            action("custom.max_all", "Max all performance", "Every performance mod at its best (dimmed: no mod natives in this game).").new_test(),
-            action("custom.wheels", "Wheel kits", "Wheel type and rims (dimmed: no wheel natives in this game).").new_test(),
+            Item::header("hdr.custom.performance", "Performance"),
+            action("custom.max_all", "Max all performance", "Puts the best engine (Upgrade Stage 4) and transmission (Level 3) parts on the vehicle you're in. The game takes the part made for this car and refuses the others. Part ids: ViceHook; names: Kerosene.").new_ok().new_test(),
+            Item::new("custom.engine", "Engine", "An engine part for the vehicle you're in, by number (many belong to one model's kit; the game refuses those that don't fit). Left and Right step, it goes on at once.", Kind::Choice(&ENGINE_LABELS)).new_ok().new_test(),
+            Item::new("custom.transmission", "Transmission", "A transmission part for the vehicle you're in.", Kind::Choice(&TRANSMISSION_LABELS)).new_ok().new_test(),
+            Item::new("custom.brakes", "Brakes", "A brake part for the vehicle you're in, by number (what each does hasn't been tried).", Kind::Choice(&BRAKE_LABELS)).new_ok().new_test(),
+            Item::new("custom.suspension", "Suspension", "A suspension part for the vehicle you're in, by number (what each does hasn't been tried).", Kind::Choice(&SUSPENSION_LABELS)).new_ok().new_test(),
             Item::header("hdr.custom.cosmetics", "Cosmetics"),
-            Item::new(
-                "custom.primary",
-                "Primary colour",
-                "",
-                Kind::Choice(&PALETTE_LABELS),
-            )
-            .new_test(),
-            Item::new(
-                "custom.secondary",
-                "Secondary colour",
-                "",
-                Kind::Choice(&PALETTE_LABELS),
-            )
-            .new_test(),
-            action("custom.random", "Random custom", "").new_test(),
-            action("custom.stock", "Stock", "").new_test(),
+            Item::new("custom.primary", "Primary colour", "The game's primary paint (premix) on the vehicle you're in; it replaces the paint there.", Kind::Choice(&PAINT_1_LABELS)).new_ok().new_test(),
+            Item::new("custom.secondary", "Secondary colour", "The game's secondary paint (premix).", Kind::Choice(&PAINT_2_LABELS)).new_ok().new_test(),
+            Item::new("custom.paint3", "Third colour", "The game's third paint (premix: trim or stripes on most cars).", Kind::Choice(&PAINT_3_LABELS)).new_ok().new_test(),
+            Item::new("custom.tint", "Window tint", "The game's window tints.", Kind::Choice(&TINT_LABELS)).new_ok().new_test(),
+            Item::new("custom.neon_colour", "Neon kit", "A neon kit in this colour on the vehicle you're in: the game's neon lights every zone at once. Seen on the car's part list in ViceHook's test; the glow itself isn't confirmed in a picture yet.", Kind::Choice(&NEON_LABELS)).new_ok().new_test(),
+            Item::new("custom.wheels", "Wheel style", "The game's wheel styles (unnamed, by number).", Kind::Choice(&WHEEL_LABELS)).new_ok().new_test(),
+            page("go.rims", "Rims", "Every rim the game has, by its shop name (475). Type to filter.", RIMS_PAGE).new_ok().new_test(),
+            action("custom.random", "Random custom", "A random primary and secondary paint, tint, wheel style and rims.").new_ok().new_test(),
+            action("custom.stock", "Stock", STOCK_WHY).pending(),
             toggle("custom.neon_front", "Neon front", NEON_WHY).new_ok().pending(),
             toggle("custom.neon_sides", "Neon sides", NEON_WHY).new_ok().pending(),
             toggle("custom.neon_rear", "Neon rear", NEON_WHY).new_ok().pending(),
-            Item::new("custom.neon_colour", "Neon colour", NEON_WHY, Kind::Choice(&PALETTE_LABELS))
-                .new_ok()
-                .pending(),
             Item::new("custom.light_colour", "Light colour", LIGHT_WHY, Kind::Choice(&PALETTE_LABELS))
                 .broken()
                 .pending(),
-            Item::new("custom.tint", "Window tint", "", Kind::Choice(&TINT_LABELS)).new_test(),
+            action("custom.livery", "Livery", PART_ROUTINE_WHY).new_ok().pending(),
+            action("custom.body", "Body parts", PART_ROUTINE_WHY).new_ok().pending(),
+            action("custom.plates", "Plates", PART_ROUTINE_WHY).new_ok().pending(),
+            action("custom.horn", "Horn", PART_ROUTINE_WHY).new_ok().pending(),
+            action("custom.siren", "Siren", SIREN_WHY).new_ok().pending(),
         ],
         searchable: false,
+        tab: false,
+    };
+    pages[RIMS_PAGE] = Page {
+        title: "Rims",
+        items: crate::parts_data::RIMS
+            .iter()
+            .map(|&(name, part)| {
+                Item::new(
+                    leak(format!("{RIM_PREFIX}{part:08X}")),
+                    name,
+                    "Puts these rims on the vehicle you're in (the game's add native). Type to filter.",
+                    Kind::Action,
+                )
+                .new_ok()
+                .new_test()
+            })
+            .collect(),
+        searchable: true,
         tab: false,
     };
     pages[INFO] = Page {
@@ -1016,6 +1062,16 @@ pub fn pages() -> Vec<Page> {
                 .new_ok()
                 .new_test(),
             ))
+            .chain(std::iter::once(Item::header("hdr.money.buckme", "BuckMe bank")))
+            .chain(BUCKME_PRESETS.iter().map(|&(id, label, _)| {
+                action(
+                    id,
+                    label,
+                    "BACK UP YOUR SAVE FIRST. Pays this much into your BuckMe bank account through the game's own deposit (the transaction the game uses when you're paid: Octane's and Kerosene's way), never by writing the balance. What goes over the account's limit isn't added. Story mode only; off if money = no under [risky] in ghst-trainer.ini; logged with bank: lines.",
+                )
+                .new_ok()
+                .new_test()
+            }))
             .collect(),
         searchable: false,
         tab: false,
@@ -1222,7 +1278,7 @@ mod tests {
     }
 
     #[test]
-    fn the_neon_rows_are_three_zones_and_a_colour_all_starred_new_and_pending() {
+    fn the_neon_zones_stay_pending_and_the_neon_kit_is_orange() {
         use crate::model::Badge;
         let p = pages();
         let find = |id: &str| {
@@ -1235,7 +1291,6 @@ mod tests {
             ("custom.neon_front", "Neon front"),
             ("custom.neon_sides", "Neon sides"),
             ("custom.neon_rear", "Neon rear"),
-            ("custom.neon_colour", "Neon colour"),
         ] {
             let item = find(id);
             assert_eq!(item.label, label);
@@ -1244,6 +1299,9 @@ mod tests {
                 "{id}"
             );
         }
+        let kit = find("custom.neon_colour");
+        assert_eq!(kit.label, "Neon kit");
+        assert!(kit.badge.has(Badge::NEW) && kit.badge.has(Badge::TEST) && !kit.badge.has(Badge::PENDING));
         let light = find("custom.light_colour");
         assert!(light.badge.has(Badge::BROKEN) && light.badge.has(Badge::PENDING));
         let ids: Vec<_> = p
@@ -1724,8 +1782,71 @@ mod duplicate_tests {
                 "+$200,000",
                 "+$500,000",
                 "+$1,000,000",
-                "Wallet & bank status"
+                "Wallet & bank status",
+                "BuckMe bank",
+                "+$10,000 to BuckMe",
+                "+$100,000 to BuckMe",
+                "+$1,000,000 to BuckMe",
+                "+$10,000,000 to BuckMe"
             ]
         );
+    }
+
+    #[test]
+    fn the_v0_5_4_rows_are_there_once_orange_and_name_no_hotkey() {
+        use crate::model::Badge;
+        let p = pages();
+        let all: Vec<&Item> = p.iter().flat_map(|p| p.items.iter()).collect();
+        let find = |id: &str| -> &Item {
+            let hits: Vec<_> = all.iter().filter(|i| i.id == id).collect();
+            assert_eq!(hits.len(), 1, "{id}");
+            hits[0]
+        };
+        let orange = [
+            "bank.add.10000",
+            "bank.add.100000",
+            "bank.add.1000000",
+            "bank.add.10000000",
+            "custom.max_all",
+            "custom.engine",
+            "custom.transmission",
+            "custom.brakes",
+            "custom.suspension",
+            "custom.primary",
+            "custom.secondary",
+            "custom.paint3",
+            "custom.tint",
+            "custom.neon_colour",
+            "custom.wheels",
+            "go.rims",
+            "custom.random",
+            "unlock.all",
+            "unlock.keep",
+            "garage.list",
+            "garage.spawn_all",
+            "garage.clear",
+            "fuel.refuel",
+            "fuel.infinite",
+            "vehicle.speedo",
+            "player.regen",
+            "teleport.undo",
+            "world.waypoint",
+        ];
+        for id in orange {
+            let item = find(id);
+            assert!(item.badge.has(Badge::TEST), "{id} is not orange");
+            for key in ["(F", "Shift+", "Ctrl+", "Hotkey"] {
+                assert!(!item.label.contains(key) && !item.help.contains(key), "{id} names a hotkey");
+            }
+        }
+        for id in ["custom.stock", "custom.livery", "custom.body", "custom.plates", "custom.horn", "custom.siren"] {
+            assert!(find(id).badge.has(Badge::PENDING), "{id} is dimmed: grey");
+        }
+        assert!(find("bank.add.10000").help.starts_with("BACK UP YOUR SAVE FIRST"));
+        assert!(find("unlock.all").help.contains("BACK UP YOUR SAVE FIRST"));
+        let rims: Vec<_> = p[RIMS_PAGE].items.iter().collect();
+        assert_eq!(rims.len(), crate::parts_data::RIMS.len());
+        assert!(rims.iter().all(|i| crate::kit::rim_part(i.id).is_some() && i.badge.has(Badge::TEST)));
+        assert!(p[RIMS_PAGE].searchable);
     }
 }

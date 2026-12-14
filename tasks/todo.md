@@ -1,3 +1,72 @@
+# v0.5.4: BuckMe, full car customization, unlocks, my cars ring, safe extras + PR #18 (acedeeno, Dec 14 2026)
+
+Branch `feat/v0.5.4` (worktree /workspace/gta6-port/ghst-v054) off origin/main f647749. v0.5.3 (spawn toggle, ghost,
+no mod hotkeys) is built elsewhere: rebase onto it when tag v0.5.3 is on main, keeping its behaviour (no hotkeys).
+Every new row: orange star (new/changed rows also green where the tree's convention adds it); rows that can't work
+stay dimmed with the honest reason (grey). No new hotkeys, no ini hotkey keys. Nothing here can be tried in game on
+the box: every item below is "built + unit-tested", in-game status unknown until acedeeno tests.
+
+## 1. BuckMe bank deposit (Octane cash.cpp payBank + Kerosene 0.12.0 notes, MIT)
+- [x] Gate: build stamp 0x6AF783D4 and the first 8 bytes of every function Octane checks (inventory 0x50AB0D0,
+      account 0x3338D40, room 0x8F8C70, begin 0x2EC2410, entry 0x2EBA520, add 0x15A4F20, drop 0xBFE920,
+      commit 0xDAABA0, free 0x4D9C130) + money not "no" in the ini. Verify: unit test of the gate with fake bytes.
+- [x] Deposit = the game's own transaction (room -> begin -> entry/add/drop per slot -> commit), reason 0xBC9403C8,
+      bucket 0x545AA73A, item 0x7C407083. Never a balance write. Before/after read with the bank getter 0xB7C910
+      (the status row's). Verify: code review vs Octane cash.cpp:101-142; struct layout asserts (Slot 0x38, Slots own @0x10).
+- [x] Rows on Player > Money: +$10,000 / +$100,000 / +$1,000,000 / +$10,000,000 to BuckMe, hint says back up the save.
+      Verify: tree test (ids, labels, orange, preset values).
+
+## 2. Full car customization (ViceHook vehicle-parts research + ViceMenu Looks, MIT)
+- [x] Use the add-part native _0xF8D9720AB9633C40 (already N::VEHICLE_PART_ADD) with ViceMenu's part ids
+      (spawnlist.h kLooks / perflist.h kPerf, regenerated into leonida-menu/src/parts_data.rs by tools/parts_data.py).
+      The native takes the lock and runs the game's add itself (+0x4ABE000 -> +0x3D1E490 -> apply +0x3D1E560); GHST
+      does not write the catalogue's "alone" byte (no SEH in Rust). Verify: ids match the source tables (test counts).
+- [x] Un-dim: primary / secondary / third paint (premix, 11 named each), window tint (20 named), neon kit (4),
+      wheel style (14), rims (475 named, own searchable page), performance steppers (engine 44, transmission 3,
+      brakes 8, suspension 60), Max performance (every Engine/Motor Upgrade Stage 4 + Transmission Level 3: the
+      native's kit check keeps the one made for this car), Random. Verify: tree tests + no duplicate ids.
+- [x] Stay dimmed with reasons: Stock (preset layers can't be removed by the native), neon front/sides/rear (the
+      game's neon is one kit), light colour (old native crashed; a Headlight Tint slot exists but no part ids known),
+      livery, body parts, plates, horn, siren (need the game's add routine + item definitions, not done blind).
+
+## 3. Unlock race-locked stuff (Octane unlocks.cpp, MIT)
+- [x] Port the reader/compare/change state machine for vehicle parts + weapons (clothes left out), paid editions
+      left alone, routine 0x93E830 (28-byte prologue check), globals 0xA922F90 / 0xABB75A0 / 0xABB81F8, all reads
+      through ReadProcessMemory, at most 300 changes and 2500 reads per frame. Verify: unit tests of the pure
+      parts (kind filter, row parsing, job list).
+- [x] Rows: "Unlock all car parts & weapons" (one pass) + "Keep them unlocked" toggle (every 10 s). Hint: simulator
+      tested only, back up the save, loading a save locks again.
+
+## 4. My cars (method of worldsmith by worldsmithh, garage.rs, GPL: reimplemented, not copied)
+- [x] List my cars (read-only): inventory via 0x50AB0D0(ped+0x9C), item groups, slots joaat("slotid_vehicle_k")
+      k=0..39, model from joaat("vehiclespec_<model>_base_spec_item"), record key at item+0x68. Logs models + count.
+- [x] Spawn all my cars around me: ring math (radius from count, nose to the middle), cap 40, batches of 3 distinct
+      models: REQUEST_MODEL then a 2 s hold (async, never blocks), the title's spawn, find each new car in the pool,
+      move it to its ring slot, settle it, then link + apply its record (natives 0x2EC787B5B6839B3A /
+      0xDE70272384A816A7) so it's the owned car with its look. Stops and says so if the game's spawn removes the
+      previous car. "Clear my spawned cars" deletes only cars this row made (not the one you sit in).
+      Verify: unit tests for ring placement, batching, item-hash -> model mapping.
+
+## 5. Safe extras
+- [x] Fuel: Refuel + Infinite fuel (Kerosene fuel.cpp natives). Verify: native slot counts vs NativeDB json.
+- [x] Health regen toggle (5% of max every 0.5 s while hurt).
+- [x] Speedometer overlay toggle: small panel in the menu's Afterimage style (same ring, glass, header, ecto line),
+      bottom right, menu closed only, mph. Verify: render test writes a PNG; I look at it.
+- [x] Undo teleport: the place before the last teleport, noted on the game thread right before each teleport row.
+- [x] PR #18 (kk-nice) adapted: vehicle handle fallback (PLAYER_PED_ID + GET_VEHICLE_PED_IS_USING) with the 30 m check
+      and a driver check, land vehicle comes along, boats onto water; refuse when the model can't be read; no
+      aircraft branch. Credit kk-nice in commit + changelog. No comment/merge/close on PR #18.
+
+## Done-gates
+- [x] cargo test --workspace --locked; cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc
+      -- -D warnings. The release DLL is built by CI on windows-latest (build.yml); the box has no MSVC linker, so the
+      DLL comes from a workflow_dispatch run on feat/v0.5.4 (artifact), not a local build.
+- [x] deslop pass, code-review-gate GO/NO-GO, findings fixed.
+- [x] README credits (Octane, Kerosene, ViceHook MIT; worldsmith method; kk-nice), CHANGELOG, NOTICE; no Mandy/VIper/GTA 6 in README.
+- [x] Rebased onto v0.5.3 (main 4b500f8).
+
+---
+
 # v0.4.7: live preview box (feasibility) and clean spawned cars
 
 ## Step 1: preview box feasibility (acedeeno: a live 3D preview of anything that can be spawned, under the menu)

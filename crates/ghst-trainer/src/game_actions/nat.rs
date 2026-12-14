@@ -568,6 +568,46 @@ impl N {
         hash: 0xBAF4_5734_DD93_7C4E,
         slots: 3,
     };
+    /// Every tank of the vehicle at this fraction of its capacity (0 to 1): Kerosene (MIT) src/fuel.cpp:5
+    /// _SET_PETROL_LEVEL_FRACTION; natives-1794606036.json:2244 (unnamed: entity, float).
+    pub const SET_PETROL_LEVEL_FRACTION: N = N {
+        name: "_0x27AF2B2CB362AC7B (petrol level fraction)",
+        hash: 0x27AF_2B2C_B362_AC7B,
+        slots: 3,
+    };
+    /// The level never drops below this fraction of the tank (1.0: infinite fuel, 0.0: off): Kerosene src/fuel.cpp:6
+    /// _SET_MIN_PETROL_LEVEL_FRACTION; natives-1794606036.json:3507 (unnamed: entity, float).
+    pub const SET_MIN_PETROL_LEVEL_FRACTION: N = N {
+        name: "_0x6B5AE56CDDA2D72A (minimum petrol level fraction)",
+        hash: 0x6B5A_E56C_DDA2_D72A,
+        slots: 3,
+    };
+    /// Links a vehicle to the player's garage record (vehicle, record key) -> bool: the method of worldsmith by
+    /// worldsmithh's link_record; natives-1794606036.json:2378 (unnamed: entity, int).
+    pub const VEHICLE_LINK_RECORD: N = N {
+        name: "_0x2EC787B5B6839B3A (vehicle link record)",
+        hash: 0x2EC7_87B5_B683_9B3A,
+        slots: 3,
+    };
+    /// Gives a vehicle the look its garage record keeps (vehicle, record key) -> bool: the method of worldsmith by
+    /// worldsmithh's apply_record; natives-1794606036.json:5652 (unnamed: entity, int).
+    pub const VEHICLE_APPLY_RECORD: N = N {
+        name: "_0xDE70272384A816A7 (vehicle apply record)",
+        hash: 0xDE70_2723_84A8_16A7,
+        slots: 3,
+    };
+    /// natives-1794606036.json:251 (corroborated, entity) -> model hash.
+    pub const GET_ENTITY_MODEL: N = N {
+        name: "GET_ENTITY_MODEL",
+        hash: 0x6DEF_2C9A_2589_560C,
+        slots: 2,
+    };
+    /// natives-1794606036.json:234 (corroborated, entity) -> the driver's reference.
+    pub const GET_DRIVER_OF_VEHICLE: N = N {
+        name: "GET_DRIVER_OF_VEHICLE",
+        hash: 0x9C81_75D8_D69C_4A3E,
+        slots: 2,
+    };
     /// Fills the nitrous: gta6master `src/trainer_features.cpp:37` `nitro_fill` (vehicle, 1.0). The NativeDB names
     /// this hash SET_NEXT_DESIRED_MOVE_STATE (natives-1794606036.json:1022, inferred-medium): the two disagree, so
     /// the row that uses it is marked to test in game.
