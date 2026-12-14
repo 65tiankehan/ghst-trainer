@@ -562,6 +562,20 @@ impl N {
         hash: 0xF8D9_720A_B963_3C40,
         slots: 3,
     };
+    /// The slot a vehicle part goes in: (item) -> slot hash. Kerosene (ACDevkit/Kerosene, MIT) `src/vehshop.cpp`
+    /// `modelParts` sorts a model's parts by it; natives-1794606036.json names it `_0xAC7E989CA0303B7A` (unnamed).
+    pub const VEHICLE_ITEM_SLOT: N = N {
+        name: "_0xAC7E989CA0303B7A (vehicle part slot)",
+        hash: 0xAC7E_989C_A030_3B7A,
+        slots: 1,
+    };
+    /// Hides a vehicle's neon lights: natives-1794606036.json SUPPRESS_NEONS_ON_VEHICLE (entity, bool), inferred-medium,
+    /// not seen in another menu.
+    pub const SUPPRESS_NEONS_ON_VEHICLE: N = N {
+        name: "SUPPRESS_NEONS_ON_VEHICLE",
+        hash: 0x2D33_01DF_FC5A_2B99,
+        slots: 3,
+    };
     /// Removes a vehicle part: gta6master `src/trainer_features.cpp:36` `mod_remove`; natives-1794606036.json:4936.
     pub const VEHICLE_PART_REMOVE: N = N {
         name: "_0xBAF45734DD937C4E (vehicle part remove)",

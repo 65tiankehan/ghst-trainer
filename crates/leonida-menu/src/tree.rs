@@ -17,8 +17,7 @@ use crate::catalog::{VEHICLES, WEAPONS};
 use crate::classes::{Class, Group, class_of, group_of};
 use crate::kit::{
     BRAKE_LABELS, BUCKME_PRESETS, ENGINE_LABELS, NEON_LABELS, PAINT_1_LABELS, PAINT_2_LABELS,
-    PAINT_3_LABELS, RIM_PREFIX, SUSPENSION_LABELS, TINT_LABELS,
-    TRANSMISSION_LABELS, WHEEL_LABELS,
+    PAINT_3_LABELS, RIM_PREFIX, SUSPENSION_LABELS, TINT_LABELS, TRANSMISSION_LABELS, WHEEL_LABELS,
 };
 use crate::knobs;
 use crate::model::{Backend, Id, Item, Kind, Page, Value};
@@ -64,30 +63,10 @@ pub const CRIMINAL_LABELS: [&str; 5] = [
 pub const GIVE_TO: [&str; 2] = ["On me", "On floor"];
 /// Vehicles tab > Spawn mode (v0.5.3): index 0 in front of you, 1 inside (driver's seat, engine on).
 pub const SPAWN_MODES: [&str; 2] = ["In front", "Inside"];
-/// The Population selector's choices ([`crate`] World): the game's own, then cleared roads, then the three densities.
-pub const POPULATION_LABELS: [&str; 5] = ["Game's own", "Off (cleared)", "Low", "Medium", "High"];
+/// World > Traffic level and Pedestrian level (v0.5.5): index 1, Medium, is the game's own density.
+pub const LEVEL_LABELS: [&str; 3] = ["Low", "Medium", "High"];
 pub const GRAVITY_LABELS: [&str; 4] = ["Normal", "Low", "Very low", "None"];
 pub const LIGHT_LABELS: [&str; 3] = ["Normal", "Always on", "Off"];
-/// Preset colours for the (dimmed) light colour row (name, r, g, b).
-pub const PALETTE: [(&str, u8, u8, u8); 8] = [
-    ("White", 240, 240, 240),
-    ("Black", 10, 10, 10),
-    ("Red", 220, 30, 30),
-    ("Orange", 255, 120, 20),
-    ("Yellow", 255, 220, 30),
-    ("Green", 40, 200, 70),
-    ("Blue", 30, 90, 230),
-    ("Purple", 150, 50, 220),
-];
-const PALETTE_LABELS: [&str; 8] = {
-    let mut out = [""; 8];
-    let mut i = 0;
-    while i < 8 {
-        out[i] = PALETTE[i].0;
-        i += 1;
-    }
-    out
-};
 /// Money amounts for Player > Money (ONLINE/RISKY).
 /// Player > Money: the preset buttons (acedeeno, v0.5.0): (row id, label, amount). Each adds its amount at once.
 pub const MONEY_PRESETS: [(&str, &str, i64); 8] = [
@@ -101,16 +80,7 @@ pub const MONEY_PRESETS: [(&str, &str, i64); 8] = [
     ("money.add.1000000", "+$1,000,000", 1_000_000),
 ];
 
-/// Help of the neon zone rows, which stay dimmed: the game's neon is one kit for the whole car (Neon kit, below).
-pub const NEON_WHY: &str = "Dimmed: this game's neon is one kit that lights every zone at once (Neon kit below). No part for the front, sides or rear alone is known, so these can't be set apart.";
-/// Help of the light colour row, still dimmed after v0.4.2's crash.
-pub const LIGHT_WHY: &str = "Dimmed: v0.4.2 set the headlight colour through an unverified native and the game crashed after the fifth change. The game has a Headlight Tint part slot, but its part ids aren't known, so there is no other safe way yet.";
-/// Help of the dimmed Stock row.
-pub const STOCK_WHY: &str = "Dimmed: putting the factory look back means taking parts off, and the game's remove native ignores the parts a paint or neon kit stands for.";
-/// Help of the dimmed Siren row.
-pub const SIREN_WHY: &str = "Dimmed: the game's siren is four parts that only go on through its internal part routine (Kerosene found the add native refuses them outside a police car's kit). GHST doesn't call that routine blind.";
-/// Help of the Customize rows that need the game's own part routine (not the add native), which GHST doesn't call.
-pub const PART_ROUTINE_WHY: &str = "Dimmed: these parts aren't in the add native's reach (their ids aren't known, or the game refuses them outside the car's own kit). Fitting them needs the game's internal part routine with its item definitions, which GHST doesn't call blind.";
+pub const NEON_ZONE_HELP: &str = "On puts the first neon kit on and shows the neon; off asks the game to hide the neon (SUPPRESS_NEONS_ON_VEHICLE). This game's neon is one kit that lights every zone at once, so front, sides and rear switch together. Untested, may not work.";
 /// gta6master's attribute names (`src/app.cpp:528`), in its order.
 pub const ATTRIBUTE_LABELS: [&str; 4] = ["Health", "Stamina", "Melee", "Focus"];
 /// ViceMenu's cheat weapon sets (`menu/menu.cpp:110-112`): row id, label, the collection's name.
@@ -397,10 +367,25 @@ pub fn ped_hash(id: &str) -> Option<u64> {
 
 fn weapon_items() -> Vec<Item> {
     let mut items = vec![
+        // v0.5.5: moved from Player (acedeeno picked them as weapon rows). Same ids, so the game side is unchanged.
+        toggle("more.explosive", "Explosive bullets", "What you shoot at blows up.")
+            .pinned()
+            .new_ok()
+            .new_test(),
+        toggle("more.one_shot", "One-shot kills", "People you shoot at go down at once.")
+            .pinned()
+            .new_ok()
+            .new_test(),
+        action(
+            "weapons.full_mod",
+            "Fully mod my gun",
+            "Fills every attachment slot of the gun in your hand with a random valid part and picks a random finish, so each press gives a different build. No surveyed menu for this build shows a weapon part fitted in game (VINCO's Weapon Workshop calls it Lab), so nothing is changed yet: the press is logged and says so. Untested, may not work.",
+        )
+        .new_test(),
         Item::new(
             "weapons.pickup",
             "Give to",
-            "On me: the weapon goes into your inventory. On floor: it is dropped as a pickup you can walk over (at your feet). Kept in ghst-trainer.ini. Left, Right or Enter flips it.",
+            "On me: the weapon goes into your inventory. On floor: it is dropped as a pickup you can walk over (at your feet). Not kept in ghst-trainer.ini: it starts at its default every game start. Left, Right or Enter flips it.",
             Kind::Choice(&GIVE_TO),
         )
         .pinned(),
@@ -449,7 +434,7 @@ fn current_vehicle_items() -> Vec<Item> {
         Item::new(
             "vehicles.spawn_mode",
             "Spawn mode",
-            "In front: a spawned vehicle appears in front of you. Inside: you are put in the driver's seat with the engine running, ready to drive off (boats on the water near you, aircraft on the ground; trailers and train cars are always left in front). Applies to every spawn list (Vehicles, Motorbikes, Boats, Aircraft). Kept in ghst-trainer.ini. Left, Right or Enter flips it.",
+            "In front: a spawned vehicle appears in front of you. Inside: you are put in the driver's seat with the engine running, ready to drive off (boats on the water near you, aircraft on the ground; trailers and train cars are always left in front). Applies to every spawn list (Vehicles, Motorbikes, Boats, Aircraft). Not kept in ghst-trainer.ini: it starts at its default every game start. Left, Right or Enter flips it.",
             Kind::Choice(&SPAWN_MODES),
         )
         .hide_when_searching()
@@ -527,9 +512,18 @@ pub fn pages() -> Vec<Page> {
         &mut pages[PLAYER],
         "Player",
         vec![
-            action("player.heal", "Heal", "Full health and vitals (the game's natives; the health cheat if they did not fill it).").new_test(),
             toggle("player.god", "God mode", "You take no damage from anything.").new_ok().new_test(),
+            toggle("player.never_wanted", "Never wanted", "The police never come after you.").new_test(),
+            action(
+                "player.heat_clear",
+                "Clear wanted level and heat",
+                "Loses the police and clears the heat: your police incident, the law's records on you and your vehicle, and police reports (worldsmith by worldsmithh's way).",
+            )
+            .new_ok()
+            .new_test(),
+            action("player.heal", "Heal", "Full health and vitals (the game's natives; the health cheat if they did not fill it).").new_test(),
             toggle("player.ammo", "Infinite ammo", "No reloading, and ammo never runs out.").new_test(),
+            page("go.money", "Money (ONLINE/RISKY)", "Preset amounts, added at once; past $20,000 the wallet limit is lifted first. On unless money = no under [risky] in ghst-trainer.ini.", MONEY).new_test(),
             toggle("player.stamina", "Infinite stamina", "Sprint and swim without tiring."),
             toggle("player.fast_run", "Fast run", "Sprint half again as fast.").new_test(),
             toggle("player.proof_bullet", "Bulletproof", "Guns don't hurt you."),
@@ -557,14 +551,6 @@ pub fn pages() -> Vec<Page> {
                 Kind::Number { min: 0.0, max: 6.0, step: 1.0, decimals: 0, suffix: "" },
             )
             .new_test(),
-            action(
-                "player.heat_clear",
-                "Clear wanted level and heat",
-                "Loses the police and clears the heat: your police incident, the law's records on you and your vehicle, and police reports (worldsmith by worldsmithh's way).",
-            )
-            .new_ok()
-            .new_test(),
-            toggle("player.never_wanted", "Never wanted", "The police never come after you.").new_test(),
             Item::header("hdr.player.more", "More (v0.4.0)"),
             toggle("more.invisible", "Invisible", "Nobody sees you.").new_ok(),
             toggle("more.police_ignore", "Police ignore you", "The police look the other way.").new_test(),
@@ -574,11 +560,8 @@ pub fn pages() -> Vec<Page> {
             toggle("more.freeze", "Freeze in place", "You cannot be moved.").new_ok(),
             toggle("more.breath", "Long breath", "Stay under water far longer.").new_ok(),
             action("more.armour", "Refill vitals and armour", "Every vital (health, stamina, armour) to its maximum.").new_ok(),
-            toggle("more.explosive", "Explosive bullets", "What you shoot at blows up.").new_ok(),
-            toggle("more.one_shot", "One-shot kills", "People you shoot at go down at once.").new_ok(),
             toggle("player.regen", "Health regen", "While on, your health refills by itself: 5% of your maximum every half second while you're hurt. The game's own health natives.").new_test(),
             page("go.attributes", "Attributes", "Lucia's and Jason's attribute ranks (gta6master's way).", ATTRIBUTES).new_test(),
-            page("go.money", "Money (ONLINE/RISKY)", "Preset amounts, added at once; past $20,000 the wallet limit is lifted first. On unless money = no under [risky] in ghst-trainer.ini.", MONEY).new_test(),
         ],
         false,
     );
@@ -693,6 +676,42 @@ pub fn pages() -> Vec<Page> {
         tab: true,
     };
     let mut world = Vec::new();
+    // v0.5.5: Clear area first (acedeeno's most-used row on this page).
+    world.push(action(
+        "world.clear_area",
+        "Clear area",
+        "Removes the traffic and people around you.",
+    ));
+    // v0.5.5 (acedeeno): traffic and pedestrians, each on/off with its own level, right after Clear area. Not kept in
+    // the ini: every start both are on at Medium, the game's own density, and nothing is overridden until a row changes.
+    world.extend([
+        toggle(
+            "more.traffic_on",
+            "Traffic",
+            "On: traffic cars as usual, at the Traffic level. Off: no traffic cars at all. On at every start (not kept in the ini).",
+        )
+        .new_test(),
+        Item::new(
+            "more.traffic_level",
+            "Traffic level",
+            "Low (0.3x), Medium (1x, the game's own) or High (2x) traffic, while Traffic is on. Medium at every start (not kept in the ini).",
+            Kind::Choice(&LEVEL_LABELS),
+        )
+        .new_test(),
+        toggle(
+            "more.peds_on",
+            "Pedestrians",
+            "On: people walking about as usual, at the Pedestrian level. Off: no random people walking at all. On at every start (not kept in the ini).",
+        )
+        .new_test(),
+        Item::new(
+            "more.peds_level",
+            "Pedestrian level",
+            "Low (0.3x), Medium (1x, the game's own) or High (2x) people, while Pedestrians is on. Medium at every start (not kept in the ini).",
+            Kind::Choice(&LEVEL_LABELS),
+        )
+        .new_test(),
+    ]);
     for (id, label, hour) in TIMES {
         world.push(action(
             id,
@@ -704,7 +723,6 @@ pub fn pages() -> Vec<Page> {
         toggle("time.paused", "Freeze time", "The clock stands still."),
         page("go.weather", "Weather", "Pick the weather.", WEATHER),
         toggle("world.slow", "Slow motion", "Everything at 0.3 speed.").new_test(),
-        action("world.clear_area", "Clear area", "Removes the traffic and people around you."),
         action("world.skip_mission", "Skip mission", "Passes and skips the current story mission. Needs Allow mission script patches.").new_test(),
         toggle("world.skip_checkpoint", "Skip checkpoint on fail", "Always show Skip Checkpoint on the mission fail screen. Needs Allow mission script patches; waits for a mission.")
             .new_test(),
@@ -721,17 +739,6 @@ pub fn pages() -> Vec<Page> {
         action("world.prop", "Spawn prop", "A prop on the ground ahead of you."),
         action("world.look", "What am I looking at", "What lies straight ahead of you."),
         action("more.sunrise", "Sunrise", "The time of day to 6:00.").new_ok(),
-        Item::new(
-            "more.population",
-            "Traffic and people",
-            "One choice for both. Off (cleared) stops new traffic and people and once asks the game to remove vehicles within 50 m (the flag fro-trainer saw actually clear cars; ViceMenu's flag 0 cleared nothing). People in that radius, and anything further away, may stay until the game removes them. Low 25%, Medium 50%, High 150%. Game's own leaves it to the two sliders and No NPCs below.",
-            Kind::Choice(&POPULATION_LABELS),
-        )
-        .new_ok()
-        .new_test(),
-        Item::new("more.traffic", "Traffic density", "How much traffic (1x is the game's own). Used when Traffic and people is Game's own, and No NPCs is off.", Kind::Number { min: 0.0, max: 2.0, step: 0.25, decimals: 2, suffix: "x" }).new_ok().new_test(),
-        Item::new("more.peds", "Pedestrian density", "How many people about (1x is the game's own). Used when Traffic and people is Game's own, and No NPCs is off.", Kind::Number { min: 0.0, max: 2.0, step: 0.25, decimals: 2, suffix: "x" }).new_test(),
-        toggle("more.no_npcs", "No NPCs", "No traffic and nobody about. Still applies when Traffic and people is Low, Medium or High.").new_test(),
         toggle("more.no_cops", "No random police", "No police cars on patrol.").new_ok(),
         toggle("more.no_trains", "No random trains", "No trains.").new_ok(),
         toggle("more.no_boats", "No random boats", "No boats.").new_ok(),
@@ -853,7 +860,7 @@ pub fn pages() -> Vec<Page> {
             toggle(
                 "settings.ghost",
                 "Ghost preview",
-                "On by default. While you browse a spawn list (Vehicles, Motorbikes, Boats, Aircraft), a see-through, frozen copy of the highlighted vehicle stands in front of you: no collision, can't be hurt, never spins, only one at a time. It goes when you leave the list, close the menu, get in a vehicle, die or load, and when you spawn the real one. It is made directly, not with the game's vehicle cheat, so the vehicle you spawned last stays. Trains get none. Kept in ghst-trainer.ini.",
+                "On by default. While you browse a spawn list (Vehicles, Motorbikes, Boats, Aircraft), a see-through, frozen copy of the highlighted vehicle stands in front of you: no collision, can't be hurt, never spins, only one at a time. It goes when you leave the list, close the menu, get in a vehicle, die or load, and when you spawn the real one. It is made directly, not with the game's vehicle cheat, so the vehicle you spawned last stays. Trains get none. Not kept in ghst-trainer.ini: it starts at its default every game start.",
             )
             .new_ok()
             .new_test(),
@@ -888,7 +895,7 @@ pub fn pages() -> Vec<Page> {
         action("more.veh_unlock", "Unlock doors", "Unlocks the vehicle.").new_ok(),
         toggle("more.veh_spawn_clean", "Clean spawned cars", "On by default. A car the trainer spawns comes out not stolen, owned by you, unlocked and with its tracker part removed, meant to let Paint & Spray register it (not yet confirmed in game). Test it: the log says what it read (lines start spawnclean:).").new_ok().new_test(),
         action("more.veh_remove_tracker", "Remove tracker", "Takes the tracker part off the vehicle you're in, and marks it not stolen and owned by you. Test it: check the tracker icon is gone.").new_ok().new_test(),
-        action("more.veh_register", "Register vehicle", "Marks the vehicle you're in as yours: not stolen, owned by you, unlocked, tracker removed, and the game's ownership decorators set (worldsmith by worldsmithh's way). It is not added to your garage list (that needs offsets not verified for this build). Logged with register: lines.").new_ok().new_test(),
+        action("more.veh_register", "Register vehicle", "Marks the vehicle you're in as yours: not stolen, owned by you, unlocked, tracker removed, and the game's ownership decorators set (worldsmith by worldsmithh's way). Since v0.5.5 it also links the vehicle to a garage record of the same model that you already own (the link My cars uses), because the earlier flags alone left the mod shop saying it isn't registered. If you own no car of that model there is no record to link. Untested, may not work. Logged with register: lines.").new_ok().new_test(),
         Item::new("more.veh_lights", "Lights", "Headlights normal, always on, or off (Off uses the earlier games' value; test it).", Kind::Choice(&LIGHT_LABELS)).new_test(),
         action("more.veh_windows_down", "Windows down", "Rolls every window down.").new_test(),
         action("more.veh_windows_up", "Windows up", "Rolls every window up.").new_test(),
@@ -943,18 +950,27 @@ pub fn pages() -> Vec<Page> {
             Item::new("custom.wheels", "Wheel style", "The game's wheel styles (unnamed, by number).", Kind::Choice(&WHEEL_LABELS)).new_ok().new_test(),
             page("go.rims", "Rims", "Every rim the game has, by its shop name (475). Type to filter.", RIMS_PAGE).new_ok().new_test(),
             action("custom.random", "Random custom", "A random primary and secondary paint, tint, wheel style and rims.").new_ok().new_test(),
-            action("custom.stock", "Stock", STOCK_WHY).pending(),
-            toggle("custom.neon_front", "Neon front", NEON_WHY).new_ok().pending(),
-            toggle("custom.neon_sides", "Neon sides", NEON_WHY).new_ok().pending(),
-            toggle("custom.neon_rear", "Neon rear", NEON_WHY).new_ok().pending(),
-            Item::new("custom.light_colour", "Light colour", LIGHT_WHY, Kind::Choice(&PALETTE_LABELS))
-                .broken()
-                .pending(),
-            action("custom.livery", "Livery", PART_ROUTINE_WHY).new_ok().pending(),
-            action("custom.body", "Body parts", PART_ROUTINE_WHY).new_ok().pending(),
-            action("custom.plates", "Plates", PART_ROUTINE_WHY).new_ok().pending(),
-            action("custom.horn", "Horn", PART_ROUTINE_WHY).new_ok().pending(),
-            action("custom.siren", "Siren", SIREN_WHY).new_ok().pending(),
+            action("custom.stock", "Stock", "Takes off the parts GHST put on the vehicle you're in since the game started. It can't bring back the factory look of parts changed outside GHST, and the game's remove native ignores some parts, which stay on. Untested, may not work.").new_test(),
+            toggle("custom.neon_front", "Neon front", NEON_ZONE_HELP).new_test(),
+            toggle("custom.neon_sides", "Neon sides", NEON_ZONE_HELP).new_test(),
+            toggle("custom.neon_rear", "Neon rear", NEON_ZONE_HELP).new_test(),
+            action("custom.light_colour", "Light colour", "Steps through the headlight tint parts of the vehicle you're in (the Headlight Tint slot). The v0.4.2 way crashed the game and is not used. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.livery", "Livery", "Steps through the liveries and wraps. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.body", "Body parts", "Steps through the bodywork, styling, fender, trunk and aero parts. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.plates", "Plates", "Steps through the plate styles. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.horn", "Horn", "Steps through the parts of this model whose names say horn. No menu in the comparison has a horn row and the game files name no horn slot, so this is a guess. Untested, may not work.").new_test(),
+            action("custom.siren", "Siren", "Steps through the siren, light bar and siren sound parts; when the model has none, it tries Kerosene's four police siren parts (MIT). Kerosene fits those through the game's internal add routine because the add native refuses them outside a police kit, so they may not go on. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.tires", "Tires", "Steps through the tires. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.spoiler", "Spoiler", "Steps through the spoilers. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.bumpers", "Bumpers", "Steps through the front and rear bumpers. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.hood", "Hood", "Steps through the hoods. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.skirts", "Side skirts", "Steps through the side skirts. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.exhaust", "Exhaust", "Steps through the exhausts. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.roof", "Roof", "Steps through the roofs. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.interior", "Interior", "Steps through the interiors. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.seats", "Seats", "Steps through the seats. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.tail_tint", "Tail light tint", "Steps through the tail light tints. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
+            action("custom.pearlescent", "Pearlescent", "Steps through the pearlescent paints. Each press puts on the next part of this kind that this car's model has in its kits (the list is Octane's, MIT; the slot comes from the game, Kerosene's way, MIT), and takes off the one the last press put on. Untested, may not work: the game refuses some parts, and the log says which (custom: lines).").new_test(),
         ],
         searchable: false,
         tab: false,
@@ -1118,7 +1134,9 @@ impl Backend for Leonida {
                 Value::Bool(crate::config::mission_patches())
             }
             "weapons.pickup" => Value::Index(usize::from(crate::config::weapon_pickups())),
-            "settings.previews" => Value::Bool(knobs::PREVIEWS.load(std::sync::atomic::Ordering::Relaxed)),
+            "settings.previews" => {
+                Value::Bool(knobs::PREVIEWS.load(std::sync::atomic::Ordering::Relaxed))
+            }
             "settings.ghost" => Value::Bool(crate::config::ghost_preview()),
             "vehicles.spawn_mode" => Value::Index(usize::from(crate::config::spawn_inside())),
             id if menus_own(id) => Value::None,
@@ -1130,18 +1148,18 @@ impl Backend for Leonida {
         match (id, value) {
             ("settings.previews", Value::Bool(on)) => {
                 knobs::PREVIEWS.store(on, std::sync::atomic::Ordering::Relaxed);
-                return Ok(Some(format!(
-                    "Previews {}.",
-                    if on { "on" } else { "off" }
-                )));
+                return Ok(Some(format!("Previews {}.", if on { "on" } else { "off" })));
             }
             ("settings.ghost", Value::Bool(on)) => {
-                let saved = crate::config::set_ghost_preview(on)
-                    .err()
-                    .map(|why| format!(" ({why}; this session only)"))
-                    .unwrap_or_default();
-                knobs::log(&format!("ghost: Ghost preview {}{saved}", if on { "on" } else { "off" }));
-                return Ok(Some(format!("Ghost preview {}{saved}.", if on { "on" } else { "off" })));
+                crate::config::set_ghost_preview(on);
+                knobs::log(&format!(
+                    "ghost: Ghost preview {}",
+                    if on { "on" } else { "off" }
+                ));
+                return Ok(Some(format!(
+                    "Ghost preview {}.",
+                    if on { "on" } else { "off" }
+                )));
             }
             ("vehicles.spawn_mode", value) => {
                 let inside = match value {
@@ -1149,52 +1167,31 @@ impl Backend for Leonida {
                     Value::Bool(on) => on,
                     _ => !crate::config::spawn_inside(),
                 };
-                let saved = crate::config::set_spawn_inside(inside)
-                    .err()
-                    .map(|why| format!(" ({why}; this session only)"))
-                    .unwrap_or_default();
-                knobs::log(&format!(
-                    "spawnmode: {} (saved as spawn_mode = {}){saved}",
-                    SPAWN_MODES[usize::from(inside)],
-                    crate::config::spawn_mode_word(inside)
-                ));
+                crate::config::set_spawn_inside(inside);
+                knobs::log(&format!("spawnmode: {}", SPAWN_MODES[usize::from(inside)]));
                 return Ok(Some(if inside {
-                    format!("Spawn mode: Inside. You'll be put in the driver's seat with the engine running{saved}.")
+                    "Spawn mode: Inside. You'll be put in the driver's seat with the engine running.".to_owned()
                 } else {
-                    format!("Spawn mode: In front. Vehicles appear in front of you{saved}.")
+                    "Spawn mode: In front. Vehicles appear in front of you.".to_owned()
                 }));
             }
             ("menu.scale", Value::Number(v)) => knobs::MENU_SCALE.set(v as f32),
             ("menu.side", Value::Index(i)) => {
                 knobs::MENU_SIDE.store(u8::from(i != 0), std::sync::atomic::Ordering::Relaxed);
-                let _ = crate::config::write_setting(
-                    "menu_side",
-                    if i != 0 { "left" } else { "right" },
-                );
             }
             ("menu.opacity", Value::Number(v)) => {
                 let v = (v / 100.0).clamp(0.80, 1.0) as f32;
                 knobs::MENU_OPACITY.set(v);
-                let _ = crate::config::write_setting("panel_opacity", &format!("{:.0}", v * 100.0));
             }
             ("menu.motion", Value::Index(i)) => {
                 knobs::MENU_MOTION.store(i.min(2) as u8, std::sync::atomic::Ordering::Relaxed);
-                let word = MOTION_LABELS[i.min(2)].to_ascii_lowercase();
-                let _ = crate::config::write_setting("motion", &word);
             }
             ("settings.mission_patches" | "world.mission_patches", Value::Bool(on)) => {
-                let saved = crate::config::set_mission_patches(on)
-                    .err()
-                    .map(|why| format!(" ({why}; this session only)"))
-                    .unwrap_or_default();
+                crate::config::set_mission_patches(on);
                 return Ok(Some(if on {
-                    format!(
-                        "Mission script patches ON: Skip mission and Skip checkpoint on fail can patch story-script bytes now; they can clash with other mods{saved}."
-                    )
+                    "Mission script patches ON: Skip mission and Skip checkpoint on fail can patch story-script bytes now; they can clash with other mods.".to_owned()
                 } else {
-                    format!(
-                        "Mission script patches off: Skip mission and Skip checkpoint on fail are dimmed again{saved}."
-                    )
+                    "Mission script patches off: Skip mission and Skip checkpoint on fail are dimmed again.".to_owned()
                 }));
             }
             ("settings.badges", _) => {
@@ -1236,19 +1233,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_population_row_is_in_the_world_page_with_both_stars() {
+    fn the_traffic_and_pedestrian_rows_follow_clear_area_with_orange_stars() {
         use crate::model::Badge;
         let p = pages();
-        let item = p
-            .iter()
-            .flat_map(|p| p.items.iter())
-            .find(|i| i.id == "more.population")
-            .unwrap();
-        assert_eq!(item.label, "Traffic and people");
-        assert!(item.badge.has(Badge::NEW) && item.badge.has(Badge::TEST));
-        assert_eq!(POPULATION_LABELS[0], "Game's own");
-        assert_eq!(POPULATION_LABELS[1], "Off (cleared)");
-        assert_eq!(POPULATION_LABELS.len(), 5);
+        let ids: Vec<&str> = p[WORLD].items.iter().map(|i| i.id).collect();
+        assert_eq!(
+            &ids[..5],
+            [
+                "world.clear_area",
+                "more.traffic_on",
+                "more.traffic_level",
+                "more.peds_on",
+                "more.peds_level"
+            ]
+        );
+        for id in &ids[1..5] {
+            let item = p[WORLD].items.iter().find(|i| i.id == *id).unwrap();
+            assert!(item.badge.has(Badge::TEST), "{id} has the orange star");
+        }
+        for id in [
+            "more.population",
+            "more.traffic",
+            "more.peds",
+            "more.no_npcs",
+        ] {
+            assert!(!ids.contains(&id), "{id} was replaced");
+        }
+        for id in ["more.no_cops", "more.no_trains", "more.no_boats"] {
+            assert!(ids.contains(&id), "{id} stays");
+        }
+        assert_eq!(LEVEL_LABELS, ["Low", "Medium", "High"]);
     }
 
     #[test]
@@ -1271,7 +1285,7 @@ mod tests {
     }
 
     #[test]
-    fn the_neon_zones_stay_pending_and_the_neon_kit_is_orange() {
+    fn the_neon_zones_are_enabled_with_orange_stars_and_the_neon_kit_is_orange() {
         use crate::model::Badge;
         let p = pages();
         let find = |id: &str| {
@@ -1288,15 +1302,23 @@ mod tests {
             let item = find(id);
             assert_eq!(item.label, label);
             assert!(
-                item.badge.has(Badge::NEW) && item.badge.has(Badge::PENDING),
+                item.badge.has(Badge::TEST) && !item.badge.has(Badge::PENDING),
                 "{id}"
             );
         }
         let kit = find("custom.neon_colour");
         assert_eq!(kit.label, "Neon kit");
-        assert!(kit.badge.has(Badge::NEW) && kit.badge.has(Badge::TEST) && !kit.badge.has(Badge::PENDING));
+        assert!(
+            kit.badge.has(Badge::NEW)
+                && kit.badge.has(Badge::TEST)
+                && !kit.badge.has(Badge::PENDING)
+        );
         let light = find("custom.light_colour");
-        assert!(light.badge.has(Badge::BROKEN) && light.badge.has(Badge::PENDING));
+        assert!(
+            light.badge.has(Badge::TEST)
+                && !light.badge.has(Badge::PENDING)
+                && !light.badge.has(Badge::BROKEN)
+        );
         let ids: Vec<_> = p
             .iter()
             .flat_map(|p| p.items.iter())
@@ -1373,19 +1395,20 @@ mod tests {
         assert_eq!(
             labels(PLAYER)[..13],
             [
-                "Heal",
+                // v0.5.5: acedeeno's most-used rows first, in his order.
                 "God mode",
+                "Never wanted",
+                "Clear wanted level and heat",
+                "Heal",
                 "Infinite ammo",
+                "Money (ONLINE/RISKY)",
                 "Infinite stamina",
                 "Fast run",
                 "Bulletproof",
                 "Fireproof",
                 "Explosion-proof",
                 "No fall damage",
-                "No ragdoll",
-                "Character",
-                "Relationship status",
-                "Criminal status"
+                "No ragdoll"
             ]
         );
         let vehicles = labels(VEHICLES_PAGE);
@@ -1406,8 +1429,14 @@ mod tests {
         assert_eq!(vehicles[6], "More vehicle options");
         assert_eq!(vehicles[7], "Spawn");
         assert_eq!(
-            labels(WORLD)[..11],
+            labels(WORLD)[..15],
             [
+                // v0.5.5: Clear area first, then the four traffic and pedestrian rows.
+                "Clear area",
+                "Traffic",
+                "Traffic level",
+                "Pedestrians",
+                "Pedestrian level",
                 "Morning",
                 "Noon",
                 "Evening",
@@ -1415,7 +1444,6 @@ mod tests {
                 "Freeze time",
                 "Weather",
                 "Slow motion",
-                "Clear area",
                 "Skip mission",
                 "Skip checkpoint on fail",
                 "Skip cutscene"
@@ -1427,7 +1455,9 @@ mod tests {
         );
         assert_eq!(
             p[WEAPONS_PAGE].items.iter().filter(|i| !i.header).count(),
-            2 + WEAPON_SETS.len() + WEAPONS.len()
+            // v0.5.5: plus Explosive bullets and One-shot kills, moved here from Player.
+            // v0.5.5: plus Fully mod my gun.
+            5 + WEAPON_SETS.len() + WEAPONS.len()
         );
         assert_eq!(
             p[VEHICLES_PAGE]
@@ -1435,7 +1465,11 @@ mod tests {
                 .iter()
                 .filter(|i| i.id.starts_with(MODEL_PREFIX))
                 .count()
-                + p[MOTORBIKES_PAGE].items.iter().filter(|i| !i.header).count()
+                + p[MOTORBIKES_PAGE]
+                    .items
+                    .iter()
+                    .filter(|i| !i.header)
+                    .count()
                 + p[BOATS_PAGE].items.len()
                 + p[AIRCRAFT_PAGE].items.len(),
             crate::catalog::VEHICLES.len()
@@ -1663,22 +1697,51 @@ mod duplicate_tests {
     use crate::peds::PEDS;
     use std::collections::HashMap;
 
-    fn dups<T: std::hash::Hash + Eq + std::fmt::Debug + Clone>(items: impl Iterator<Item = T>) -> Vec<T> {
+    fn dups<T: std::hash::Hash + Eq + std::fmt::Debug + Clone>(
+        items: impl Iterator<Item = T>,
+    ) -> Vec<T> {
         let mut seen = HashMap::new();
         for i in items {
             *seen.entry(i).or_insert(0usize) += 1;
         }
-        seen.into_iter().filter(|(_, n)| *n > 1).map(|(k, _)| k).collect()
+        seen.into_iter()
+            .filter(|(_, n)| *n > 1)
+            .map(|(k, _)| k)
+            .collect()
     }
 
     #[test]
     fn no_spawn_list_has_a_duplicate_hash_or_name() {
-        assert_eq!(dups(VEHICLES.iter().map(|(_, m)| m.to_ascii_lowercase())), Vec::<String>::new(), "vehicle models");
-        assert_eq!(dups(VEHICLES.iter().map(|(n, _)| n.to_ascii_lowercase())), Vec::<String>::new(), "vehicle names");
-        assert_eq!(dups(WEAPONS.iter().map(|w| w.hash)), Vec::<u32>::new(), "weapon hashes");
-        assert_eq!(dups(WEAPONS.iter().map(|w| w.name.to_ascii_lowercase())), Vec::<String>::new(), "weapon names");
-        assert_eq!(dups(PEDS.iter().map(|p| p.hash)), Vec::<u64>::new(), "ped hashes");
-        assert_eq!(dups(PEDS.iter().map(|p| p.model.to_ascii_lowercase())), Vec::<String>::new(), "ped models");
+        assert_eq!(
+            dups(VEHICLES.iter().map(|(_, m)| m.to_ascii_lowercase())),
+            Vec::<String>::new(),
+            "vehicle models"
+        );
+        assert_eq!(
+            dups(VEHICLES.iter().map(|(n, _)| n.to_ascii_lowercase())),
+            Vec::<String>::new(),
+            "vehicle names"
+        );
+        assert_eq!(
+            dups(WEAPONS.iter().map(|w| w.hash)),
+            Vec::<u32>::new(),
+            "weapon hashes"
+        );
+        assert_eq!(
+            dups(WEAPONS.iter().map(|w| w.name.to_ascii_lowercase())),
+            Vec::<String>::new(),
+            "weapon names"
+        );
+        assert_eq!(
+            dups(PEDS.iter().map(|p| p.hash)),
+            Vec::<u64>::new(),
+            "ped hashes"
+        );
+        assert_eq!(
+            dups(PEDS.iter().map(|p| p.model.to_ascii_lowercase())),
+            Vec::<String>::new(),
+            "ped models"
+        );
     }
 
     #[test]
@@ -1697,7 +1760,11 @@ mod duplicate_tests {
                     .filter(|(_, i)| !i.header)
                     .map(|(g, i)| (g, i.label.to_ascii_lowercase())),
             );
-            assert!(labels.is_empty(), "{}: duplicate row labels {labels:?}", page.title);
+            assert!(
+                labels.is_empty(),
+                "{}: duplicate row labels {labels:?}",
+                page.title
+            );
             let ids = dups(page.items.iter().map(|i| i.id));
             assert!(ids.is_empty(), "{}: duplicate row ids {ids:?}", page.title);
         }
@@ -1719,32 +1786,67 @@ mod duplicate_tests {
                     header = Some(i.id);
                     continue;
                 }
-                let Some(model) = i.id.strip_prefix(MODEL_PREFIX) else { continue };
+                let Some(model) = i.id.strip_prefix(MODEL_PREFIX) else {
+                    continue;
+                };
                 all.push(model);
                 labels.push(i.label.to_ascii_lowercase());
                 match group_of(model) {
                     Some(g) => {
                         assert_eq!(header, Some(g.id()), "{model} under the wrong header");
-                        assert_eq!(page == MOTORBIKES_PAGE, g.motorbike(), "{model} on the wrong tab");
+                        assert_eq!(
+                            page == MOTORBIKES_PAGE,
+                            g.motorbike(),
+                            "{model} on the wrong tab"
+                        );
                     }
-                    None => assert!(page == BOATS_PAGE || page == AIRCRAFT_PAGE, "{model} has no class"),
+                    None => assert!(
+                        page == BOATS_PAGE || page == AIRCRAFT_PAGE,
+                        "{model} has no class"
+                    ),
                 }
             }
-            assert_eq!(dups(labels.into_iter()), Vec::<String>::new(), "{}: duplicate labels", p[page].title);
+            assert_eq!(
+                dups(labels.into_iter()),
+                Vec::<String>::new(),
+                "{}: duplicate labels",
+                p[page].title
+            );
         }
-        assert_eq!(dups(all.iter().copied()), Vec::<&str>::new(), "a model on two tabs or twice");
+        assert_eq!(
+            dups(all.iter().copied()),
+            Vec::<&str>::new(),
+            "a model on two tabs or twice"
+        );
         assert_eq!(all.len(), VEHICLES.len());
         for (_, m) in VEHICLES {
             assert!(all.contains(&m), "{m} missing");
         }
         // Each header once, and only with rows under it.
         for &page in &spawn {
-            let headers: Vec<&str> = p[page].items.iter().filter(|i| i.header).map(|i| i.id).collect();
+            let headers: Vec<&str> = p[page]
+                .items
+                .iter()
+                .filter(|i| i.header)
+                .map(|i| i.id)
+                .collect();
             assert_eq!(dups(headers.iter().copied()), Vec::<&str>::new());
         }
-        let count = |g: Group| VEHICLES.iter().filter(|(_, m)| group_of(m) == Some(g)).count();
+        let count = |g: Group| {
+            VEHICLES
+                .iter()
+                .filter(|(_, m)| group_of(m) == Some(g))
+                .count()
+        };
         assert_eq!(count(Group::Motorcycles) + count(Group::Bicycles), 27);
-        assert_eq!(p[MOTORBIKES_PAGE].items.iter().filter(|i| !i.header).count(), 27);
+        assert_eq!(
+            p[MOTORBIKES_PAGE]
+                .items
+                .iter()
+                .filter(|i| !i.header)
+                .count(),
+            27
+        );
         assert_eq!(count(Group::Exotic), 7);
         assert_eq!(count(Group::Regular), 52);
     }
@@ -1828,17 +1930,53 @@ mod duplicate_tests {
             let item = find(id);
             assert!(item.badge.has(Badge::TEST), "{id} is not orange");
             for key in ["(F", "Shift+", "Ctrl+", "Hotkey"] {
-                assert!(!item.label.contains(key) && !item.help.contains(key), "{id} names a hotkey");
+                assert!(
+                    !item.label.contains(key) && !item.help.contains(key),
+                    "{id} names a hotkey"
+                );
             }
         }
-        for id in ["custom.stock", "custom.livery", "custom.body", "custom.plates", "custom.horn", "custom.siren"] {
-            assert!(find(id).badge.has(Badge::PENDING), "{id} is dimmed: grey");
+        for id in [
+            "custom.stock",
+            "custom.livery",
+            "custom.body",
+            "custom.plates",
+            "custom.horn",
+            "custom.siren",
+            "custom.tires",
+            "custom.spoiler",
+            "custom.bumpers",
+            "custom.hood",
+            "custom.skirts",
+            "custom.exhaust",
+            "custom.roof",
+            "custom.interior",
+            "custom.seats",
+            "custom.tail_tint",
+            "custom.pearlescent",
+        ] {
+            let item = find(id);
+            assert!(
+                item.badge.has(Badge::TEST) && !item.badge.has(Badge::PENDING),
+                "{id} is enabled with an orange star"
+            );
+            assert!(
+                item.help.contains("may not work"),
+                "{id} says it may not work"
+            );
         }
-        assert!(find("bank.add.10000").help.starts_with("BACK UP YOUR SAVE FIRST"));
+        assert!(
+            find("bank.add.10000")
+                .help
+                .starts_with("BACK UP YOUR SAVE FIRST")
+        );
         assert!(find("unlock.all").help.contains("BACK UP YOUR SAVE FIRST"));
         let rims: Vec<_> = p[RIMS_PAGE].items.iter().collect();
         assert_eq!(rims.len(), crate::parts_data::RIMS.len());
-        assert!(rims.iter().all(|i| crate::kit::rim_part(i.id).is_some() && i.badge.has(Badge::TEST)));
+        assert!(
+            rims.iter()
+                .all(|i| crate::kit::rim_part(i.id).is_some() && i.badge.has(Badge::TEST))
+        );
         assert!(p[RIMS_PAGE].searchable);
     }
 
@@ -1854,12 +1992,108 @@ mod duplicate_tests {
         // The labels that repeat on purpose (a different thing each time, or the same switch kept in two places):
         // Wanted level (set / read-out), Engine (on-off / part), Weather (page / choice), Allow mission script
         // patches (World and Settings: one switch), and the attribute names of Lucia and Jason (+ Health read-out).
-        let known = ["Wanted level", "Engine", "Weather", "Allow mission script patches", "Health", "Stamina", "Melee", "Focus"];
+        let known = [
+            "Wanted level",
+            "Engine",
+            "Weather",
+            "Allow mission script patches",
+            "Health",
+            "Stamina",
+            "Melee",
+            "Focus",
+        ];
         let mut seen = std::collections::HashMap::<&str, usize>::new();
         for r in rows.iter().filter(|r| !r.header) {
             *seen.entry(r.label).or_default() += 1;
         }
-        let repeated: Vec<&&str> = seen.iter().filter(|(l, n)| **n > 1 && !known.contains(l)).map(|(l, _)| l).collect();
-        assert!(repeated.is_empty(), "a label repeats that is not on the list: {repeated:?}");
+        let repeated: Vec<&&str> = seen
+            .iter()
+            .filter(|(l, n)| **n > 1 && !known.contains(l))
+            .map(|(l, _)| l)
+            .collect();
+        assert!(
+            repeated.is_empty(),
+            "a label repeats that is not on the list: {repeated:?}"
+        );
+    }
+    #[test]
+    fn the_most_used_rows_are_at_the_top_of_their_pages_and_the_rest_keep_their_order() {
+        use crate::model::Badge;
+        let p = pages();
+        let labels = |i: usize| p[i].items.iter().map(|i| i.label).collect::<Vec<_>>();
+        let ids = |i: usize| p[i].items.iter().map(|i| i.id).collect::<Vec<_>>();
+        // Player: his eight first, then the others in their old order, without the two moved weapon rows.
+        assert_eq!(
+            labels(PLAYER)[..8],
+            [
+                "God mode",
+                "Never wanted",
+                "Clear wanted level and heat",
+                "Heal",
+                "Infinite ammo",
+                "Money (ONLINE/RISKY)",
+                "Infinite stamina",
+                "Fast run"
+            ]
+        );
+        assert_eq!(
+            ids(PLAYER)[8..],
+            [
+                "player.proof_bullet",
+                "player.proof_fire",
+                "player.proof_explosion",
+                "player.proof_fall",
+                "player.no_ragdoll",
+                "go.character",
+                "player.relationship",
+                "player.criminal",
+                "player.wanted",
+                "hdr.player.more",
+                "more.invisible",
+                "more.police_ignore",
+                "more.everyone_ignore",
+                "more.super_jump",
+                "more.noclip",
+                "more.freeze",
+                "more.breath",
+                "more.armour",
+                "player.regen",
+                "go.attributes"
+            ]
+        );
+        // Weapons: the two moved rows first, same ids, orange star, then the old rows.
+        assert_eq!(
+            labels(WEAPONS_PAGE)[..5],
+            [
+                "Explosive bullets",
+                "One-shot kills",
+                "Fully mod my gun",
+                "Give to",
+                "Give loadout"
+            ]
+        );
+        assert_eq!(ids(WEAPONS_PAGE)[..2], ["more.explosive", "more.one_shot"]);
+        for item in &p[WEAPONS_PAGE].items[..2] {
+            assert!(
+                item.badge.has(Badge::TEST),
+                "{} has the orange star",
+                item.label
+            );
+            assert!(item.pinned, "{} stays while a filter is typed", item.label);
+        }
+        assert!(
+            !ids(PLAYER).contains(&"more.explosive") && !ids(PLAYER).contains(&"more.one_shot")
+        );
+        // Each moved row is there once in the whole menu.
+        let all: Vec<&str> = p
+            .iter()
+            .flat_map(|p| p.items.iter().map(|i| i.id))
+            .collect();
+        assert_eq!(all.iter().filter(|id| **id == "more.explosive").count(), 1);
+        assert_eq!(all.iter().filter(|id| **id == "more.one_shot").count(), 1);
+        // Teleport: Teleport to waypoint first (it already was).
+        assert_eq!(labels(TELEPORT)[0], "Teleport to waypoint");
+        // World: Clear area first.
+        assert_eq!(labels(WORLD)[0], "Clear area");
     }
 }

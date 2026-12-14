@@ -93,10 +93,18 @@ mod dll {
                 leonida_menu::config::Config::default()
             }
         };
-        log("keys: F4 opens the menu; no action hotkeys (removed in v0.5.3, every action is on its menu row)");
+        log(
+            "keys: F4 opens the menu; no action hotkeys (removed in v0.5.3, every action is on its menu row)",
+        );
         if config.old_hotkeys {
             log(&format!(
                 "{}: its [keys] lines and vehicle are from before v0.5.3 and are ignored",
+                leonida_menu::config::FILE_NAME
+            ));
+        }
+        if config.ignored_menu_keys {
+            log(&format!(
+                "{}: keys that menu rows used to save (spawn_mode, ghost_preview, menu_side, panel_opacity, motion, mission_patches, weapon_pickups) are ignored since v0.5.5; every row starts at its default, and only auto_repair is read and saved",
                 leonida_menu::config::FILE_NAME
             ));
         }

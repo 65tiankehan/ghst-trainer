@@ -63,7 +63,10 @@ pub fn walk_items(
         return Vec::new();
     };
     let store = store as usize;
-    let (Some(n), Some(groups)) = (read_u32(store + 0x60), read_u64(store + 0x68).filter(|&p| ok(p))) else {
+    let (Some(n), Some(groups)) = (
+        read_u32(store + 0x60),
+        read_u64(store + 0x68).filter(|&p| ok(p)),
+    ) else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -78,7 +81,9 @@ pub fn walk_items(
                 continue;
             };
             let at = at as usize;
-            let hash = read_u64(at + 0x38).and_then(|d| read_u32(d as usize + 0x08)).unwrap_or(0);
+            let hash = read_u64(at + 0x38)
+                .and_then(|d| read_u32(d as usize + 0x08))
+                .unwrap_or(0);
             let slot = read_u32(at + 0x40).unwrap_or(0);
             out.push(ItemRef { at, hash, slot });
         }
@@ -87,6 +92,13 @@ pub fn walk_items(
 }
 
 /// The garage spot of a car slot (slotid_vehicle_k).
+/// The garage record of the first car of yours of model `key` that has one.
+pub fn record_for_model(cars: &[Car], key: u64) -> Option<u32> {
+    cars.iter()
+        .find(|c| model_key(c.model) == key && c.record != 0)
+        .map(|c| c.record)
+}
+
 pub fn spot_of(slot: u32) -> Option<u32> {
     (0..RING_CAP as u32).find(|k| joaat(&format!("slotid_vehicle_{k}")) == slot)
 }
@@ -95,7 +107,12 @@ pub fn spot_of(slot: u32) -> Option<u32> {
 pub fn models_by_spec() -> HashMap<u32, (&'static str, &'static str)> {
     VEHICLES
         .iter()
-        .map(|&(name, model)| (joaat(&format!("vehiclespec_{model}_base_spec_item")), (name, model)))
+        .map(|&(name, model)| {
+            (
+                joaat(&format!("vehiclespec_{model}_base_spec_item")),
+                (name, model),
+            )
+        })
         .collect()
 }
 
@@ -112,7 +129,12 @@ pub fn cars_of(items: &[ItemRef], record: impl Fn(usize) -> Option<u32>) -> (Vec
                 unknown += 1;
                 return None;
             };
-            Some(Car { name, model, spot, record: record(i.at).unwrap_or(0) })
+            Some(Car {
+                name,
+                model,
+                spot,
+                record: record(i.at).unwrap_or(0),
+            })
         })
         .collect();
     cars.sort_by(|a, b| a.name.cmp(b.name).then(a.spot.cmp(&b.spot)));
@@ -120,9 +142,11 @@ pub fn cars_of(items: &[ItemRef], record: impl Fn(usize) -> Option<u32>) -> (Vec
 }
 
 fn engine_gate(game: &Game, sites: &[Engine]) -> Result<(), String> {
-    game.engine
-        .first_missing(sites)
-        .map_or(Ok(()), |site| Err(format!("Not in this executable: VIper's engine site {site} was not found.")))
+    game.engine.first_missing(sites).map_or(Ok(()), |site| {
+        Err(format!(
+            "Not in this executable: VIper's engine site {site} was not found."
+        ))
+    })
 }
 
 pub fn list_gate(game: &Game) -> Result<(), String> {
@@ -197,16 +221,23 @@ impl Game {
     unsafe fn my_cars(&self) -> Result<(Vec<Car>, usize), String> {
         // SAFETY: forwarded.
         let inv = unsafe { self.inventory_of_player() }?;
-        let items = walk_items(
-            inv,
-            mem::read_u64,
-            read_u32,
-            |at| mem::read_vec(at, 16).and_then(|b| b.try_into().ok()),
-        );
+        let items = walk_items(inv, mem::read_u64, read_u32, |at| {
+            mem::read_vec(at, 16).and_then(|b| b.try_into().ok())
+        });
         if items.is_empty() {
             return Err("your inventory's items did not read".into());
         }
         Ok(cars_of(&items, |at| read_u32(at + 0x68)))
+    }
+
+    /// Your garage cars, for Register vehicle: Err when the garage can't be read in this executable.
+    ///
+    /// # Safety
+    /// On the title's thread.
+    pub(in crate::game_actions) unsafe fn garage_cars(&self) -> Result<Vec<Car>, String> {
+        list_gate(self)?;
+        // SAFETY: forwarded.
+        unsafe { self.my_cars() }.map(|(cars, _)| cars)
     }
 
     /// List my cars: read only.
@@ -218,12 +249,19 @@ impl Game {
         // SAFETY: forwarded.
         let (cars, unknown) = unsafe { self.my_cars() }?;
         for c in &cars {
-            log(&format!("garage: {} ({}), spot {}, record {:08x}", c.name, c.model, c.spot, c.record));
+            log(&format!(
+                "garage: {} ({}), spot {}, record {:08x}",
+                c.name, c.model, c.spot, c.record
+            ));
         }
         let line = format!(
             "My cars: {} found{}; listed in ghst-trainer.log (garage: lines).",
             cars.len(),
-            if unknown > 0 { format!(", {unknown} of a model GHST's list lacks") } else { String::new() }
+            if unknown > 0 {
+                format!(", {unknown} of a model GHST's list lacks")
+            } else {
+                String::new()
+            }
         );
         knobs::notify(line.clone(), false);
         Ok(line)
@@ -305,7 +343,10 @@ impl Game {
         let mut guard = RING.lock().unwrap_or_else(|e| e.into_inner());
         let Some(ring) = guard.as_mut() else { return };
         let keep = Duration::from_millis(vp::KEEP_MS);
-        let (done, kept): (Vec<_>, Vec<_>) = ring.blocks.drain(..).partition(|(_, at)| at.elapsed() >= keep);
+        let (done, kept): (Vec<_>, Vec<_>) = ring
+            .blocks
+            .drain(..)
+            .partition(|(_, at)| at.elapsed() >= keep);
         ring.blocks = kept;
         for (b, _) in done {
             // SAFETY: forwarded; kept past the world manager's hold.
@@ -314,23 +355,36 @@ impl Game {
         match ring.step {
             Step::Load(since) => {
                 let batch = ring.batches[ring.batch].clone();
-                let ids: Vec<Option<u32>> = batch.iter().map(|&i| self.loaded_id(ring.cars[i].model)).collect();
+                let ids: Vec<Option<u32>> = batch
+                    .iter()
+                    .map(|&i| self.loaded_id(ring.cars[i].model))
+                    .collect();
                 if ids.iter().any(Option::is_none) && since.elapsed() < LOAD_WAIT {
                     return;
                 }
                 for (&i, id) in batch.iter().zip(ids) {
                     let Some(id) = id else {
                         ring.missed.push(ring.cars[i].name);
-                        log(&format!("update {frame}: garage: {}: the model did not load in 5 s", ring.cars[i].name));
+                        log(&format!(
+                            "update {frame}: garage: {}: the model did not load in 5 s",
+                            ring.cars[i].name
+                        ));
                         continue;
                     };
                     let (at, heading) = ring.places[i];
                     // SAFETY: forwarded; the model is loaded (checked above).
                     match unsafe { self.create_vehicle(id, at, heading, &mut ring.blocks) } {
-                        Ok(veh) => ring.made.push(Made { veh, car: i, ready: false }),
+                        Ok(veh) => ring.made.push(Made {
+                            veh,
+                            car: i,
+                            ready: false,
+                        }),
                         Err(why) => {
                             ring.missed.push(ring.cars[i].name);
-                            log(&format!("update {frame}: garage: {}: not made: {why}", ring.cars[i].name));
+                            log(&format!(
+                                "update {frame}: garage: {}: not made: {why}",
+                                ring.cars[i].name
+                            ));
                         }
                     }
                 }
@@ -350,7 +404,10 @@ impl Game {
                     let (linked, looks) = unsafe { self.make_mine(m.veh, car.record) };
                     ring.put += 1;
                     ring.linked += usize::from(linked);
-                    SPAWNED.lock().unwrap_or_else(|e| e.into_inner()).push((m.veh, model_key(car.model)));
+                    SPAWNED
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push((m.veh, model_key(car.model)));
                     log(&format!(
                         "update {frame}: garage: {} at {:#x}, record {:08x}: linked {linked}, look {looks}",
                         car.name, m.veh, car.record
@@ -361,12 +418,20 @@ impl Game {
                 }
                 for m in ring.made.drain(..).filter(|m| !m.ready) {
                     ring.missed.push(ring.cars[m.car].name);
-                    log(&format!("update {frame}: garage: {} never reached the world in 2 s; deleted", ring.cars[m.car].name));
+                    log(&format!(
+                        "update {frame}: garage: {} never reached the world in 2 s; deleted",
+                        ring.cars[m.car].name
+                    ));
                     self.delete_vehicle_ptr(m.veh);
                 }
                 for &i in &ring.batches[ring.batch] {
                     // SAFETY: forwarded; the model key.
-                    let _ = unsafe { self.native(SET_MODEL_AS_NO_LONGER_NEEDED, &[model_key(ring.cars[i].model)]) };
+                    let _ = unsafe {
+                        self.native(
+                            SET_MODEL_AS_NO_LONGER_NEEDED,
+                            &[model_key(ring.cars[i].model)],
+                        )
+                    };
                 }
                 ring.batch += 1;
                 if ring.batch < ring.batches.len() {
@@ -421,10 +486,13 @@ impl Game {
         }
         // SAFETY: forwarded.
         let mine = unsafe { self.my_vehicle_ptr() }.ok();
-        let list: Vec<(usize, u64)> = std::mem::take(&mut *SPAWNED.lock().unwrap_or_else(|e| e.into_inner()));
+        let list: Vec<(usize, u64)> =
+            std::mem::take(&mut *SPAWNED.lock().unwrap_or_else(|e| e.into_inner()));
         let (mut gone, mut kept) = (0, 0);
         for (veh, key) in list {
-            let there = self.vehicles_of(key).is_ok_and(|seen| seen.iter().any(|(v, _, _)| *v == veh));
+            let there = self
+                .vehicles_of(key)
+                .is_ok_and(|seen| seen.iter().any(|(v, _, _)| *v == veh));
             if !there {
                 continue;
             }
@@ -438,7 +506,11 @@ impl Game {
         }
         let line = format!(
             "Cleared {gone} of your spawned cars{}.",
-            if kept > 0 { " (the one you're in stays)" } else { "" }
+            if kept > 0 {
+                " (the one you're in stays)"
+            } else {
+                ""
+            }
         );
         knobs::notify(line.clone(), false);
         Ok(line)
@@ -480,7 +552,10 @@ mod tests {
             control[k2] = 0x01;
             let item = 0x40_0000 + k * 0x1000;
             let def = 0x50_0000 + k * 0x1000;
-            m.insert(groups + 16 + k2 * 24 + 16, (item as u64).to_le_bytes().to_vec());
+            m.insert(
+                groups + 16 + k2 * 24 + 16,
+                (item as u64).to_le_bytes().to_vec(),
+            );
             m.insert(item + 0x38, (def as u64).to_le_bytes().to_vec());
             m.insert(def + 0x08, hash.to_le_bytes().to_vec());
             m.insert(item + 0x40, slot.to_le_bytes().to_vec());
@@ -499,14 +574,28 @@ mod tests {
             (0x1234, joaat("slotid_vehicle_4"), 1),
             (spec, joaat("slotid_weapon_1"), 2),
         ]);
-        let r64 = |a: usize| m.get(&a).and_then(|b| Some(u64::from_le_bytes(b.get(..8)?.try_into().ok()?)));
-        let r32 = |a: usize| m.get(&a).and_then(|b| Some(u32::from_le_bytes(b.get(..4)?.try_into().ok()?)));
+        let r64 = |a: usize| {
+            m.get(&a)
+                .and_then(|b| Some(u64::from_le_bytes(b.get(..8)?.try_into().ok()?)))
+        };
+        let r32 = |a: usize| {
+            m.get(&a)
+                .and_then(|b| Some(u32::from_le_bytes(b.get(..4)?.try_into().ok()?)))
+        };
         let r16 = |a: usize| m.get(&a).and_then(|b| b.as_slice().try_into().ok());
         let items = walk_items(0x10_0000, r64, r32, r16);
         assert_eq!(items.len(), 3);
         let (cars, unknown) = cars_of(&items, |at| r32(at + 0x68));
         assert_eq!(unknown, 1);
-        assert_eq!(cars, vec![Car { name, model, spot: 3, record: 0xABCD }]);
+        assert_eq!(
+            cars,
+            vec![Car {
+                name,
+                model,
+                spot: 3,
+                record: 0xABCD
+            }]
+        );
     }
 
     #[test]
@@ -523,10 +612,35 @@ mod tests {
 
     #[test]
     fn the_summary_says_how_many_came_and_how_many_are_yours() {
-        assert_eq!(ring_summary(3, 3, 3, &[]), "My cars: 3 of 3 brought around you, each linked to its garage record.");
+        assert_eq!(
+            ring_summary(3, 3, 3, &[]),
+            "My cars: 3 of 3 brought around you, each linked to its garage record."
+        );
         assert_eq!(
             ring_summary(3, 2, 0, &["Banshee"]),
             "My cars: 2 of 3 brought around you; 0 linked to their garage record, the rest are the same models; not made: Banshee."
         );
+    }
+    #[test]
+    fn the_record_for_a_model_is_the_first_owned_car_of_that_model_with_a_record() {
+        let car = |model: &'static str, record: u32| Car {
+            name: model,
+            model,
+            spot: 0,
+            record,
+        };
+        let cars = [car("bati", 0), car("bati", 0x11), car("sanchez", 0x22)];
+        assert_eq!(
+            record_for_model(&cars, model_key("bati")),
+            Some(0x11),
+            "a record of 0 is no record"
+        );
+        assert_eq!(record_for_model(&cars, model_key("sanchez")), Some(0x22));
+        assert_eq!(
+            record_for_model(&cars, model_key("dinghy")),
+            None,
+            "not owned"
+        );
+        assert_eq!(record_for_model(&[car("bati", 0)], model_key("bati")), None);
     }
 }

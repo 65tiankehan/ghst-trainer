@@ -98,6 +98,7 @@ static CONFIG: OnceLock<Config> = OnceLock::new();
 pub fn configure(config: Config) {
     super::viper_port::configure(&config);
     super::more::start_auto_repair(config.auto_repair);
+    super::more::start_population();
     let _ = CONFIG.set(config);
 }
 

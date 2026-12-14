@@ -56,10 +56,12 @@ use crate::mem;
 use crate::place;
 
 mod character_swap;
+mod custom;
 mod fixes;
 mod ghost;
 mod god;
 mod ground;
+mod gunmod;
 mod heat;
 mod kit;
 mod more;
@@ -233,10 +235,9 @@ fn class_of_key(key: u64) -> Class {
 
 /// Whether the model of `key` is a trailer or a train car, which Spawn inside never puts you in.
 fn stays_in_front(key: u64) -> bool {
-    classes::GAME_CLASS
-        .iter()
-        .any(|(m, c)| matches!(c, classes::Game::Trailer | classes::Game::Train) && model_key(m) == key)
-        || classes::TRAINS.iter().any(|m| model_key(m) == key)
+    classes::GAME_CLASS.iter().any(|(m, c)| {
+        matches!(c, classes::Game::Trailer | classes::Game::Train) && model_key(m) == key
+    }) || classes::TRAINS.iter().any(|m| model_key(m) == key)
 }
 
 /// A model's key in the title: the low 64 bits of MurmurHash3_x64_128 (seed 0) of its ASCII-lower-cased name. The
@@ -1355,6 +1356,7 @@ fn ours(id: &str) -> bool {
         || id.starts_with("ped.")
         || id.starts_with("swap.")
         || id == "weapons.pickup"
+        || id == "weapons.full_mod"
         || viper::feat(id).is_some()
         || viper_port::feat(id).is_some()
         || viper::dimmed(id).is_some()
@@ -1421,7 +1423,10 @@ fn available(id: &str) -> Option<Result<(), String>> {
         return Some(game.ready(&[], false).and_then(|()| risky::missing(game)));
     }
     if let Some(row) = kit::feat(id) {
-        return Some(game.ready(&[], false).and_then(|()| kit::missing(game, row)));
+        return Some(
+            game.ready(&[], false)
+                .and_then(|()| kit::missing(game, row)),
+        );
     }
     Some(match id {
         "player.heal" => game.heal_ready(),
@@ -1441,10 +1446,8 @@ fn available(id: &str) -> Option<Result<(), String>> {
         id if id == "ped.yourself" || id.starts_with("ped.") || id.starts_with("swap.") => game
             .ready(&[], true)
             .and_then(|()| character_swap::missing(game, id).map_or(Ok(()), Err)),
-        "weapons.pickup" => game.ready(&[], true),
-        "player.wanted"
-        | "player.never_wanted"
-        | "player.heat_clear" => game.wanted_ready(),
+        "weapons.pickup" | "weapons.full_mod" => game.ready(&[], true),
+        "player.wanted" | "player.never_wanted" | "player.heat_clear" => game.wanted_ready(),
         "time.hour" | "time.forward" | "time.back" | "time.system" => {
             game.ready(CLOCK_SITES, false)
         }
@@ -1604,28 +1607,31 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
                 format!("Asked the title's vehicle spawn for {name}."),
             )
         }
-        ("weapons.pickup", Value::Bool(on)) => leonida_menu::config::set_weapon_pickups(on)
-            .map(|()| {
-                Some(format!(
-                    "Weapons will be {}.",
-                    if on {
-                        "dropped as pickups at your feet"
-                    } else {
-                        "given into your inventory"
-                    }
-                ))
-            })
-            .map_err(|why| format!("The setting was changed for this session only: {why}"))
-            .or_else(|why| {
-                Ok(Some(format!(
-                    "Weapons will be {} ({why}).",
-                    if on {
-                        "dropped as pickups"
-                    } else {
-                        "given to you"
-                    }
-                )))
-            }),
+        ("weapons.full_mod", _) => {
+            let seed = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_nanos() as u64);
+            let (parts, finish) = gunmod::random_build(&[], &[], &mut gunmod::Rng(seed));
+            log(&format!(
+                "gun mod: picked {} parts and finish {finish:?} from the attachment lists known for this build (none are)",
+                parts.len()
+            ));
+            log(
+                "gun mod: Fully mod my gun pressed; no weapon part path is shown working on build 1.0.2.1, so nothing was changed",
+            );
+            Err("Fully mod my gun: no way to fit weapon parts is shown working on this build, so nothing was changed (gun mod: in ghst-trainer.log).".into())
+        }
+        ("weapons.pickup", Value::Bool(on)) => {
+            leonida_menu::config::set_weapon_pickups(on);
+            Ok(Some(format!(
+                "Weapons will be {}.",
+                if on {
+                    "dropped as pickups at your feet"
+                } else {
+                    "given into your inventory"
+                }
+            )))
+        }
         ("swap.lead", _) => asked(
             Request::Character(character_swap::Swap::Lead),
             "Asked to switch to the other lead (Jason or Lucia).".into(),
@@ -2360,7 +2366,8 @@ mod tests {
         // (v0.5.4) and teleport to waypoint with the vehicle are the game actions' too.
         for id in &ids {
             let menus = id.starts_with("go.")
-                || (id.starts_with("teleport.") && !matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo"))
+                || (id.starts_with("teleport.")
+                    && !matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo"))
                 || id.starts_with("menu.")
                 || id.starts_with("settings.")
                 || id.starts_with("hdr.")
@@ -2387,7 +2394,9 @@ mod tests {
         assert!(
             ids.iter()
                 .filter(|id| ours(id))
-                .all(|id| !id.starts_with("go.") && (!id.starts_with("teleport.") || matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo")))
+                .all(|id| !id.starts_with("go.")
+                    && (!id.starts_with("teleport.")
+                        || matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo")))
         );
         assert!(
             ids.iter()

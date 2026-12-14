@@ -30,6 +30,30 @@ release. No hotkeys were added: every feature is a menu row.
   nearest vehicle and is removed (the Vehicle row stays and still counts for Undo teleport). A menu test now fails on
   a repeated row id or a new repeated label.
 
+- **Most-used rows moved to the top** (changed). Player: God mode, Never wanted, Clear wanted level and heat, Heal,
+  Infinite ammo, Money, Infinite stamina, Fast run. Weapons: Explosive bullets and One-shot kills, moved there from
+  Player (same ids). Teleport: Teleport to waypoint first. World: Clear area first. Everything else keeps its order.
+- **Traffic and pedestrians** (changed). Four rows after Clear area: Traffic (on/off), Traffic level (Low / Medium /
+  High), Pedestrians (on/off), Pedestrian level. They start on at Medium (the game's own density) every game start and
+  are not kept in the ini. Whether off removes cars or people already spawned is not tried in game.
+- **Only auto repair is saved** (changed). No other menu row writes `ghst-trainer.ini` any more, and the keys older
+  versions saved for menu rows are ignored (logged once). Every row starts at its built-in default each game start.
+- **Register vehicle** (changed). It now also links the vehicle to a garage record of the same model you already own,
+  the link My cars uses, because the flags alone left the mod shop saying the vehicle isn't registered. If you own no
+  car of that model there is no record to link. Steps are logged with `register:`. Untested in game.
+- **Fully mod my gun** (new, Weapons). Enabled with an orange star. No surveyed menu for build 1.0.2.1 shows a weapon
+  part fitted in game (VINCO's Weapon Workshop marks its fit call Lab), so the press changes nothing, logs `gun mod:`
+  and says so. The random pick (one valid part per slot, a random finish) is tested.
+- **Customize page** (changed). No row is dimmed any more. Stock, Neon front / sides / rear, Light colour, Livery,
+  Body parts, Plates, Horn and Siren are enabled with orange stars and say "untested, may not work". Livery, body,
+  plates, siren, light colour and the new rows step through the parts of that kind that the car's model has in its
+  kits: the model lists and names are Octane's `data/Octane/parts.txt` (MIT, generated into `model_parts.rs`), and
+  each part's slot is asked of the game with the item-slot native, Kerosene's way (MIT). The previous part the row
+  put on is taken off first. Stock takes off the parts GHST put on that vehicle. Neon zones switch the whole neon
+  (the game's neon is one kit) and off asks SUPPRESS_NEONS_ON_VEHICLE. Horn steps through parts whose names say horn,
+  a guess. New rows, categories Kerosene's Mod Shop has: Tires, Spoiler, Bumpers, Hood, Side skirts, Exhaust, Roof,
+  Interior, Seats, Tail light tint, Pearlescent. Every step is logged with `custom:`.
+
 ## v0.5.4
 
 Every new row has the orange star (new, test it in the game). Nothing here was tried in the game before release; back
