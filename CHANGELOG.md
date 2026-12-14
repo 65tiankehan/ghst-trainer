@@ -1,5 +1,59 @@
 # Changelog
 
+## v0.5.5
+
+Every new or changed row has the orange star (test it in the game). Nothing here was tried in the game before
+release. No hotkeys were added: every feature is a menu row.
+
+- **Auto repair** (changed). Vehicles > More vehicle options > Auto repair is **on every time the game starts**, and
+  now means the vehicle takes **no damage at all**: it repairs and also keeps the vehicle invincible and its tyres
+  from bursting, re-applied on every update, so a vehicle you get into later is covered too. It is separate from
+  God mode (yours stays off by default). Turn it off in the row and it stays off: the choice is kept in
+  `ghst-trainer.ini` as `auto_repair = no`; a missing key means on. `autorepair:` log lines.
+- **Repair & clean removed** (changed). The manual Repair button on the first Vehicles page is gone. Cause, from the
+  code (no in-game log yet): it called the game's request-fix routine once and never read the result back, so when
+  the game ignored the request nothing showed. Auto repair re-applies the natives continuously.
+- **Teleport to waypoint with your vehicle** (changed). The vehicle is now moved by its handle through the game's
+  set-coordinates native, the one Forward 50 m and Up 10 m use for your vehicle, instead of only the engine's own
+  position setter, which refuses a vehicle whose setter it does not know. An unreadable driver or place no longer
+  refuses a vehicle the ped's own info names (the 30 m check stays for a vehicle found only by its handle; another
+  driver still refuses). The same move is used by Teleport vehicle to waypoint. Every step is logged with
+  `teleport:` / `tpveh:` lines: the pointer, the handle, the model key, the driver and your ped, the distance, which
+  gate refused, and which way of moving worked.
+- **Character swap** (changed). After a swap your god mode no longer sticks and the character you left no longer
+  walks off home. Kerosene's sequence (MIT) is followed step by step, each step logged with `swap:`: the target is
+  freed first; after the switch the new character's invincibility, damage flags and damage multipliers are set from
+  your God mode setting (off by default); the old character's invincibility is cleared, and a story character left
+  behind when you take a non-lead body is hidden and kept beside you, while after Jason / Lucia it is watched for
+  walking away and logged. Whether this cures it is unknown until tried in the game.
+- **Menu** (changed). Teleport > Nearest vehicle was an exact duplicate of Vehicles > More vehicle options > Enter
+  nearest vehicle and is removed (the Vehicle row stays and still counts for Undo teleport). A menu test now fails on
+  a repeated row id or a new repeated label.
+
+- **Most-used rows moved to the top** (changed). Player: God mode, Never wanted, Clear wanted level and heat, Heal,
+  Infinite ammo, Money, Infinite stamina, Fast run. Weapons: Explosive bullets and One-shot kills, moved there from
+  Player (same ids). Teleport: Teleport to waypoint first. World: Clear area first. Everything else keeps its order.
+- **Traffic and pedestrians** (changed). Four rows after Clear area: Traffic (on/off), Traffic level (Low / Medium /
+  High), Pedestrians (on/off), Pedestrian level. They start on at Medium (the game's own density) every game start and
+  are not kept in the ini. Whether off removes cars or people already spawned is not tried in game.
+- **Only auto repair is saved** (changed). No other menu row writes `ghst-trainer.ini` any more, and the keys older
+  versions saved for menu rows are ignored (logged once). Every row starts at its built-in default each game start.
+- **Register vehicle** (changed). It now also links the vehicle to a garage record of the same model you already own,
+  the link My cars uses, because the flags alone left the mod shop saying the vehicle isn't registered. If you own no
+  car of that model there is no record to link. Steps are logged with `register:`. Untested in game.
+- **Fully mod my gun** (new, Weapons). Enabled with an orange star. No surveyed menu for build 1.0.2.1 shows a weapon
+  part fitted in game (VINCO's Weapon Workshop marks its fit call Lab), so the press changes nothing, logs `gun mod:`
+  and says so. The random pick (one valid part per slot, a random finish) is tested.
+- **Customize page** (changed). No row is dimmed any more. Stock, Neon front / sides / rear, Light colour, Livery,
+  Body parts, Plates, Horn and Siren are enabled with orange stars and say "untested, may not work". Livery, body,
+  plates, siren, light colour and the new rows step through the parts of that kind that the car's model has in its
+  kits: the model lists and names are Octane's `data/Octane/parts.txt` (MIT, generated into `model_parts.rs`), and
+  each part's slot is asked of the game with the item-slot native, Kerosene's way (MIT). The previous part the row
+  put on is taken off first. Stock takes off the parts GHST put on that vehicle. Neon zones switch the whole neon
+  (the game's neon is one kit) and off asks SUPPRESS_NEONS_ON_VEHICLE. Horn steps through parts whose names say horn,
+  a guess. New rows, categories Kerosene's Mod Shop has: Tires, Spoiler, Bumpers, Hood, Side skirts, Exhaust, Roof,
+  Interior, Seats, Tail light tint, Pearlescent. Every step is logged with `custom:`.
+
 ## v0.5.4
 
 Every new row has the orange star (new, test it in the game). Nothing here was tried in the game before release; back

@@ -103,7 +103,7 @@ fn pending() -> std::sync::MutexGuard<'static, Option<Pending>> {
 }
 
 pub fn busy() -> bool {
-    pending().is_some()
+    pending().is_some() || settle().is_some() || hidden().is_some() || watch().is_some()
 }
 
 const SWAP_NATIVES: [(&str, u64); 7] = [
@@ -276,7 +276,13 @@ impl Game {
     ///
     /// # Safety
     /// On the title's thread, from the deferred call.
-    unsafe fn become_ped(&self, me: [u64; 2], p: [u64; 2]) -> bool {
+    unsafe fn become_ped(&self, me: [u64; 2], p: [u64; 2], frame: u64) -> bool {
+        // SAFETY: forwarded.
+        unsafe { self.prepare_target(p, frame) };
+        if *hidden() == Some(p) {
+            *hidden() = None;
+            log(&format!("update {frame}: swap: the hidden story ped is you again; no longer kept beside you"));
+        }
         let side = vec3([BESIDE_M, 0.0, 0.0]);
         // SAFETY: forwarded; GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS (entity, vector3) -> vector3.
         if let Some(w) = unsafe {
@@ -294,7 +300,14 @@ impl Game {
         // SAFETY: forwarded; CHANGE_PLAYER_TO_PED (player, ped, three flags).
         let _ = unsafe { self.native(CHANGE_PLAYER_TO_PED, &[player, p[0], p[1], 0, 0, 0]) };
         // SAFETY: forwarded.
-        unsafe { self.opt_native(super::PLAYER_PED_ID, &[]) }.is_some_and(|r| [r[0], r[1]] == p)
+        let done = unsafe { self.opt_native(super::PLAYER_PED_ID, &[]) }.is_some_and(|r| [r[0], r[1]] == p);
+        log(&format!("update {frame}: swap: CHANGE_PLAYER_TO_PED from {me:x?} to {p:x?}: you are {}", if done { "them now" } else { "still yourself" }));
+        if done {
+            // SAFETY: forwarded.
+            let (from_story, to_lead) = unsafe { (self.character_of(me) != 0, is_lead_hash(self.character_of(p))) };
+            *settle() = Some(Settle { since: frame, from: me, to: p, hide_from: hides_the_old_ped(from_story, to_lead) });
+        }
+        done
     }
 
     /// # Safety
@@ -331,6 +344,209 @@ impl Game {
         drop(t);
         leonida_menu::knobs::set_current_ped(chip);
         old_made
+    }
+}
+
+/// How many updates after a takeover the new ped is given the player's flags (the game settles the new player
+/// first: Kerosene waits 150 ms, about nine updates).
+const SETTLE_FRAMES: u64 = 12;
+/// How often a hidden story ped is put back beside the player, and how long the old ped is watched afterwards.
+const FOLLOW_EVERY: u64 = 30;
+const WATCH_FRAMES: u64 = 180;
+/// _IS_PROTAGONIST_PED_READY_FOR_SWITCH(ped) -> bool (Kerosene, MIT; logged before a switch, never waited for here).
+const READY_FOR_SWITCH: u64 = 0x317F_C193_43F9_1A7B;
+
+/// What is done a few updates after a takeover.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Settle {
+    since: u64,
+    /// The ped you were, and the ped you are now.
+    from: [u64; 2],
+    to: [u64; 2],
+    /// Your story ped is hidden (invisible, frozen, no collision) and kept beside you: you are a model or a person,
+    /// so the story has no lead to bring along (Kerosene's way), instead of leaving it to walk home.
+    hide_from: bool,
+}
+
+static SETTLE: Mutex<Option<Settle>> = Mutex::new(None);
+/// The story ped hidden while you play as someone else.
+static HIDDEN: Mutex<Option<[u64; 2]>> = Mutex::new(None);
+static FOLLOWED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static WATCH: Mutex<Option<Watched>> = Mutex::new(None);
+
+/// The ped you left, watched: the update it began, the ped, and where it stood.
+type Watched = (u64, [u64; 2], [f32; 3]);
+
+fn settle() -> std::sync::MutexGuard<'static, Option<Settle>> {
+    SETTLE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn hidden() -> std::sync::MutexGuard<'static, Option<[u64; 2]>> {
+    HIDDEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn watch() -> std::sync::MutexGuard<'static, Option<Watched>> {
+    WATCH.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether a character hash is one of the two leads.
+pub fn is_lead_hash(hash: u32) -> bool {
+    hash == peds::JASON as u32 || hash == peds::LUCIA as u32
+}
+
+/// Whether the story ped you left is hidden: only when it is a story character and you are not now a lead.
+pub fn hides_the_old_ped(from_is_story: bool, to_is_lead: bool) -> bool {
+    from_is_story && !to_is_lead
+}
+
+/// Where the hidden ped is put: beside the player, a step back so it never stands in the way.
+pub fn follow_spot(player: [f32; 3]) -> [f32; 3] {
+    [player[0] + 0.5, player[1] + 0.5, player[2]]
+}
+
+/// How far the old ped went while watched, in metres (flat).
+pub fn walked(from: [f32; 3], now: [f32; 3]) -> f32 {
+    (now[0] - from[0]).hypot(now[1] - from[1])
+}
+
+impl Game {
+    /// One native of the swap, logged.
+    ///
+    /// # Safety
+    /// On the title's thread, from the deferred call.
+    unsafe fn step(&self, frame: u64, what: &str, n: super::nat::N, args: &[u64]) -> bool {
+        // SAFETY: forwarded; the caller gives the native's slots.
+        match unsafe { self.call(n, args) } {
+            Ok(r) => {
+                log(&format!("update {frame}: swap: {what}: {} done (returned {:#x})", n.name, r[0]));
+                true
+            }
+            Err(why) => {
+                log(&format!("update {frame}: swap: {what}: {} not done ({why})", n.name));
+                false
+            }
+        }
+    }
+
+    /// The character hash of a persistent ped, 0 when it is not one.
+    ///
+    /// # Safety
+    /// On the title's thread, from the deferred call.
+    unsafe fn character_of(&self, p: [u64; 2]) -> u32 {
+        // SAFETY: forwarded.
+        unsafe { self.opt_native(GET_PERSCHAR_INDEX_FROM_PED_INDEX, &p) }
+            .filter(|i| i[0] != 0 || i[1] != 0)
+            .and_then(|i| unsafe { self.opt_native(VI_GET_PERSCHAR_CHARACTER_HASH, &[i[0], i[1]]) })
+            .map_or(0, |r| r[0] as u32)
+    }
+
+    /// Kerosene's way before a switch: the ped taken over is let loose from whatever the game had it doing.
+    ///
+    /// # Safety
+    /// On the title's thread, from the deferred call.
+    unsafe fn prepare_target(&self, p: [u64; 2], frame: u64) {
+        use super::nat::N;
+        // SAFETY: forwarded; each native with its NativeDB slots (entity, then flags).
+        unsafe {
+            let ready = self.yes_of(READY_FOR_SWITCH, &p);
+            log(&format!("update {frame}: swap: the game's ready-for-switch check says {ready} for {p:x?}"));
+            self.step(frame, "target unfrozen", N::FREEZE_ENTITY_POSITION, &[p[0], p[1], 0]);
+            self.step(frame, "target collision on", N::SET_ENTITY_COLLISION, &[p[0], p[1], 1, 1, 0]);
+            self.step(frame, "target visible", N::SET_ENTITY_VISIBLE, &[p[0], p[1], 1]);
+            self.step(frame, "target's tasks cleared", N::CLEAR_PED_TASKS_IMMEDIATELY, &[p[0], p[1], 0, 0]);
+        }
+    }
+
+    /// The new ped given the player's flags instead of the old one's or the story's (the companion's invincibility
+    /// stuck on the player), and the ped you left dealt with. Every step is logged.
+    ///
+    /// # Safety
+    /// On the title's thread, from the deferred call.
+    unsafe fn settle_swap(&self, st: Settle, frame: u64) {
+        use super::nat::N;
+        let god = super::GOD.load(std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: forwarded.
+        unsafe {
+            let now = self.player_ref().ok();
+            log(&format!(
+                "update {frame}: swap: settling: you are {now:x?}, expected {:x?}; you were {:x?}; god mode {}",
+                st.to,
+                st.from,
+                if god { "on" } else { "off" }
+            ));
+            let to = st.to;
+            self.step(frame, "new ped invincible as god mode says", N::SET_ENTITY_INVINCIBLE, &[to[0], to[1], u64::from(god)]);
+            self.step(frame, "new ped can be damaged", N::SET_ENTITY_CAN_BE_DAMAGED, &[to[0], to[1], 1]);
+            match self.god_damage_fallback(god) {
+                Ok(note) => log(&format!("update {frame}: swap: new ped: {note}")),
+                Err(why) => log(&format!("update {frame}: swap: new ped's damage multipliers not set: {why}")),
+            }
+            let damaged = self.call(N::GET_ENTITY_CAN_BE_DAMAGED, &[to[0], to[1]]).map(|r| r[0] & 0xFF != 0);
+            let health = self.call(N::GET_ENTITY_HEALTH, &[to[0], to[1]]).map(|r| r[0] as i32);
+            log(&format!("update {frame}: swap: new ped now: can be damaged {damaged:?}, health {health:?}"));
+            let from = st.from;
+            if !self.exists(from) {
+                log(&format!("update {frame}: swap: the ped you left is gone (removed), nothing to hand back"));
+                return;
+            }
+            self.step(frame, "old ped no longer invincible", N::SET_ENTITY_INVINCIBLE, &[from[0], from[1], 0]);
+            if st.hide_from {
+                self.step(frame, "old ped invisible", N::SET_ENTITY_VISIBLE, &[from[0], from[1], 0]);
+                self.step(frame, "old ped frozen", N::FREEZE_ENTITY_POSITION, &[from[0], from[1], 1]);
+                self.step(frame, "old ped without collision", N::SET_ENTITY_COLLISION, &[from[0], from[1], 0, 0, 0]);
+                *hidden() = Some(from);
+                log(&format!("update {frame}: swap: the story ped {from:x?} is hidden beside you while you are someone else"));
+            } else if let Ok(at) = self.coords_of(from) {
+                *watch() = Some((frame, from, at));
+                log(&format!("update {frame}: swap: the ped you left {from:x?} is the game's partner now, at {at:.1?}; watched for 3 s"));
+            }
+        }
+    }
+
+    /// Each update while a takeover settles, the old ped is watched, or a story ped is hidden.
+    ///
+    /// # Safety
+    /// On the title's thread, from the deferred call.
+    unsafe fn keep_settle(&self, frame: u64) {
+        let due = settle().as_ref().copied().filter(|s| frame >= s.since + SETTLE_FRAMES);
+        if let Some(st) = due {
+            *settle() = None;
+            // SAFETY: forwarded.
+            unsafe { self.settle_swap(st, frame) };
+        }
+        let seen = *watch();
+        if let Some((since, ped, at)) = seen
+            && frame >= since + WATCH_FRAMES
+        {
+            *watch() = None;
+            // SAFETY: forwarded.
+            let now = unsafe { self.coords_of(ped) };
+            match now {
+                Ok(now) => log(&format!(
+                    "update {frame}: swap: the ped you left moved {:.1} m in 3 s (now {now:.1?})",
+                    walked(at, now)
+                )),
+                Err(why) => log(&format!("update {frame}: swap: the ped you left can't be read any more: {why}")),
+            }
+        }
+        let held = *hidden();
+        if let Some(ped) = held
+            && frame >= FOLLOWED.load(std::sync::atomic::Ordering::Relaxed) + FOLLOW_EVERY
+        {
+            FOLLOWED.store(frame, std::sync::atomic::Ordering::Relaxed);
+            // SAFETY: forwarded.
+            unsafe {
+                if !self.exists(ped) {
+                    *hidden() = None;
+                    log(&format!("update {frame}: swap: the hidden story ped is gone; not kept beside you any more"));
+                } else if let Ok(me) = self.player_ref()
+                    && let Ok(at) = self.coords_of(me)
+                    && let Err(why) = self.put(ped, follow_spot(at))
+                {
+                    log(&format!("update {frame}: swap: the hidden story ped could not be moved: {why}"));
+                }
+            }
+        }
     }
 }
 
@@ -410,7 +626,7 @@ impl Game {
             return Ok(format!("character: you already are {}", lead_name(partner)));
         }
         // SAFETY: forwarded.
-        if !unsafe { self.become_ped(me, p) } {
+        if !unsafe { self.become_ped(me, p, frame) } {
             return Err("Not switched: the game did not switch.".into());
         }
         if let Some(old) = self.remember(me, p, false, u64::from(partner)) {
@@ -469,7 +685,7 @@ impl Game {
             ));
         };
         // SAFETY: forwarded.
-        if !unsafe { self.become_ped(me, p) } {
+        if !unsafe { self.become_ped(me, p, frame) } {
             return Err("Not switched: the game did not switch.".into());
         }
         // SAFETY: forwarded.
@@ -515,6 +731,8 @@ impl Game {
     /// # Safety
     /// On the title's thread, from the deferred call.
     pub(super) unsafe fn keep_swap(&self, frame: u64) -> Result<(), String> {
+        // SAFETY: forwarded.
+        unsafe { self.keep_settle(frame) };
         let Some((hash, since)) = pending().as_ref().map(|p| (p.hash, p.since)) else {
             return Ok(());
         };
@@ -574,7 +792,7 @@ impl Game {
         // SAFETY: forwarded; SET_ENTITY_AS_MISSION_ENTITY (entity, true, true): keep the ped from being cleaned up.
         let _ = unsafe { self.native(SET_ENTITY_AS_MISSION_ENTITY, &[p[0], p[1], 1, 1]) };
         // SAFETY: forwarded.
-        if !unsafe { self.become_ped(me, p) } {
+        if !unsafe { self.become_ped(me, p, frame) } {
             // SAFETY: forwarded.
             unsafe { self.delete_made(p) };
             return fail("Not switched: the game did not switch.".into());
@@ -629,7 +847,7 @@ impl Game {
             return Err(format!("Not switched back: {why}"));
         }
         // SAFETY: forwarded.
-        if !unsafe { self.become_ped(me, t.own) } {
+        if !unsafe { self.become_ped(me, t.own, frame) } {
             return Err("Not switched back: the game did not switch.".into());
         }
         *taken() = None;
@@ -721,5 +939,23 @@ mod tests {
         assert_eq!(v[0] as u32, 1.5f32.to_bits());
         assert_eq!((v[0] >> 32) as u32, (-2.0f32).to_bits());
         assert_eq!(v[1], u64::from(3.0f32.to_bits()));
+    }
+
+    #[test]
+    fn the_old_story_ped_is_hidden_only_when_you_are_not_a_lead_now() {
+        assert!(is_lead_hash(peds::JASON as u32) && is_lead_hash(peds::LUCIA as u32));
+        assert!(!is_lead_hash(7));
+        // A lead left for a non-lead (a body swap): hidden. A lead left for the other lead: not hidden, watched.
+        assert!(hides_the_old_ped(true, false));
+        assert!(!hides_the_old_ped(true, true));
+        // A ped that is not a story ped is never hidden.
+        assert!(!hides_the_old_ped(false, false));
+    }
+
+    #[test]
+    fn the_hidden_ped_follows_beside_you_and_a_walk_is_flat() {
+        assert_eq!(follow_spot([10.0, 20.0, 3.0]), [10.5, 20.5, 3.0]);
+        assert_eq!(walked([0.0, 0.0, 5.0], [3.0, 4.0, 90.0]), 5.0);
+        assert_eq!(walked([1.0, 1.0, 0.0], [1.0, 1.0, 0.0]), 0.0);
     }
 }

@@ -562,6 +562,20 @@ impl N {
         hash: 0xF8D9_720A_B963_3C40,
         slots: 3,
     };
+    /// The slot a vehicle part goes in: (item) -> slot hash. Kerosene (ACDevkit/Kerosene, MIT) `src/vehshop.cpp`
+    /// `modelParts` sorts a model's parts by it; natives-1794606036.json names it `_0xAC7E989CA0303B7A` (unnamed).
+    pub const VEHICLE_ITEM_SLOT: N = N {
+        name: "_0xAC7E989CA0303B7A (vehicle part slot)",
+        hash: 0xAC7E_989C_A030_3B7A,
+        slots: 1,
+    };
+    /// Hides a vehicle's neon lights: natives-1794606036.json SUPPRESS_NEONS_ON_VEHICLE (entity, bool), inferred-medium,
+    /// not seen in another menu.
+    pub const SUPPRESS_NEONS_ON_VEHICLE: N = N {
+        name: "SUPPRESS_NEONS_ON_VEHICLE",
+        hash: 0x2D33_01DF_FC5A_2B99,
+        slots: 3,
+    };
     /// Removes a vehicle part: gta6master `src/trainer_features.cpp:36` `mod_remove`; natives-1794606036.json:4936.
     pub const VEHICLE_PART_REMOVE: N = N {
         name: "_0xBAF45734DD937C4E (vehicle part remove)",
@@ -606,6 +620,18 @@ impl N {
     pub const GET_DRIVER_OF_VEHICLE: N = N {
         name: "GET_DRIVER_OF_VEHICLE",
         hash: 0x9C81_75D8_D69C_4A3E,
+        slots: 2,
+    };
+    /// natives-1794606036.json (corroborated, entity, bool, bool)
+    pub const CLEAR_PED_TASKS_IMMEDIATELY: N = N {
+        name: "CLEAR_PED_TASKS_IMMEDIATELY",
+        hash: 0x834C_DF67_555C_B075,
+        slots: 4,
+    };
+    /// natives-1794606036.json (corroborated, entity)
+    pub const GET_ENTITY_CAN_BE_DAMAGED: N = N {
+        name: "GET_ENTITY_CAN_BE_DAMAGED",
+        hash: 0x0D0F_FA02_8A20_618C,
         slots: 2,
     };
     /// Fills the nitrous: gta6master `src/trainer_features.cpp:37` `nitro_fill` (vehicle, 1.0). The NativeDB names
