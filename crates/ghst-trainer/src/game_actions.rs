@@ -66,6 +66,7 @@ mod heat;
 mod kit;
 mod more;
 mod nat;
+mod population;
 mod risky;
 mod tpveh;
 mod viper;

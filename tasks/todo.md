@@ -1,3 +1,18 @@
+# v0.5.6: Traffic / Pedestrians off stay off (acedeeno, Dec 14 2026)
+
+Branch fix/v0.5.6-traffic (worktree /workspace/gta6-port/ghst-v056) off origin/main 9865b37 (v0.5.5). No merge, tag or
+release: acedeeno says yes first. Not testable in game from the box: "built + unit-tested + Windows CI".
+
+- [x] Root cause: more.rs keep_more only held the density natives (new spawns only); nothing removed what was there.
+- [x] Method: Kerosene Density None (MIT): density + ambient range held every update, throttled sweep of ambient
+      cars / people within 100 m; ViceHook, Octane, VINCO only hold density (checked).
+- [x] population.rs (pure logic + tests), viper_port.rs sweep_population, more.rs wiring, two natives in nat.rs.
+- [x] Never swept: player, their vehicle, what GHST made (registry by pointer + id), swap's hidden ped, non-ambient.
+- [x] CHANGELOG 0.5.6, THIRD_PARTY, NOTICE, version 0.5.6.
+- [ ] cargo clippy / test (host + Windows target), deslop, code-review-gate, PR, CI.
+
+---
+
 # v0.5.5: auto repair, waypoint with vehicle, character swap, menu audit (acedeeno, Dec 14 2026)
 
 Branch `feat/v0.5.5` (worktree /workspace/gta6-port/ghst-v055) off origin/main e84aad5 (v0.5.4 released). No tag, no

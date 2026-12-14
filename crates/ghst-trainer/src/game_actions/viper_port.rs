@@ -75,6 +75,8 @@ const COMPANION_DISTANCE_M: f32 = 3.0;
 const PROP_DISTANCE_M: f32 = 2.0;
 const COPY_RADIUS_M: f32 = 80.0;
 const CLEAR_RADIUS: f32 = 60.0;
+/// How near the last vehicle you used a vehicle must stand to be taken for it (the sweep spares it).
+const LAST_RIDE_M: f32 = 3.0;
 const LOOK_DISTANCE_M: f32 = 60.0;
 const MODEL_WAIT: u64 = place::LAND_WAIT;
 const KEEP_EVERY: u64 = 120; // ~2 s, as VIper's trainer re-applies story pins and skip-checkpoint.
@@ -379,9 +381,16 @@ impl Game {
             return Err("a pool's storage did not read".into());
         }
         let mut out = Vec::new();
+        // One read for every slot's flags (the sweep of v0.5.6 runs this a few times a second); a slot at a time if
+        // that read fails.
+        let bulk = mem::read_vec(flags, 4 * cap);
         for i in 0..cap {
-            let Some(f) = read_u32(flags + 4 * i) else {
-                continue;
+            let f = match bulk.as_deref().and_then(|b| b.get(4 * i..4 * i + 4)) {
+                Some(b) => u32::from_le_bytes([b[0], b[1], b[2], b[3]]),
+                None => match read_u32(flags + 4 * i) {
+                    Some(f) => f,
+                    None => continue,
+                },
             };
             if mask & !f == 0 {
                 out.push(storage + stride * i);
@@ -749,8 +758,141 @@ impl Game {
         Ok(line)
     }
 
+    /// Traffic and Pedestrians off (v0.5.6): removes the ambient cars and people within
+    /// [population::SWEEP_RADIUS_M] of the player, at most [population::MAX_VEHICLES_PER_SWEEP] and
+    /// [population::MAX_PEDS_PER_SWEEP] a time. Method: Kerosene's Density None sweep (MIT, src/world.cpp, from
+    /// akarakalp's pull request #111), with the deletion Clear area uses. Never touched: you, your vehicle and what
+    /// is in it, anything GHST made, the story character a swap left beside you, anything that is not ambient (a
+    /// story vehicle or character), a vehicle with a non-random occupant. A ped in an ambient vehicle goes with the
+    /// Traffic row, a ped on foot with the Pedestrians row. Returns (vehicles, people) removed.
+    ///
+    /// # Safety
+    /// On the game's thread, from the deferred call.
+    pub(super) unsafe fn sweep_population(
+        &self,
+        traffic_off: bool,
+        peds_off: bool,
+    ) -> Result<(u32, u32), String> {
+        use super::population::{self as pop, VehicleKind};
+        let player = self.local_ped()?;
+        let center = self
+            .position_of(player)
+            .ok_or("the player's position did not read")?;
+        let keep = self.player_vehicle_ptr().unwrap_or(0);
+        // A car you drove stays yours after you get out: every vehicle you are seen in is remembered, and the one
+        // the game names as the last you used (where it stands now) is spared too.
+        if let Some(id) = self.entity_id(keep).filter(|_| keep != 0) {
+            pop::mark_ours(keep, id);
+        }
+        let last_ride = unsafe {
+            self.ped_h()
+                .ok()
+                .and_then(|me| self.vehicle_h(me))
+                .and_then(|v| self.coords_of(v).ok())
+        };
+        let is_last_ride = |e: usize| {
+            last_ride.is_some_and(|spot| {
+                self.position_of(e)
+                    .is_some_and(|p| dist(p, spot) <= LAST_RIDE_M)
+            })
+        };
+        let r2 = pop::SWEEP_RADIUS_M * pop::SWEEP_RADIUS_M;
+        let near = |e: usize| {
+            self.position_of(e).is_some_and(|p| {
+                let (dx, dy, dz) = (p[0] - center[0], p[1] - center[1], p[2] - center[2]);
+                dx * dx + dy * dy + dz * dz <= r2
+            })
+        };
+        let spared = |e: usize| {
+            e == player
+                || e == keep
+                || self.entity_id(e).is_some_and(|id| pop::is_ours(e, id))
+        };
+        let delete_vehicle = unsafe {
+            std::mem::transmute::<usize, unsafe extern "win64" fn(usize, u32)>(
+                self.eng(Engine::VehicleDelete)?,
+            )
+        };
+        let occupied = unsafe {
+            std::mem::transmute::<usize, unsafe extern "win64" fn(u32) -> bool>(
+                self.eng(Engine::VehicleNonrandomOccupant)?,
+            )
+        };
+        let deletable = unsafe {
+            std::mem::transmute::<
+                usize,
+                unsafe extern "win64" fn(usize, u8, u8, u8, u8, u8, u8) -> bool,
+            >(self.eng(Engine::PedCanBeDeleted)?)
+        };
+        let delete_ped = unsafe {
+            std::mem::transmute::<usize, unsafe extern "win64" fn(usize, u8)>(
+                self.eng(Engine::PedDelete)?,
+            )
+        };
+        let hidden = super::character_swap::hidden_ref();
+        let kind_of = |v: usize| {
+            if spared(v) || is_last_ride(v) || !unsafe { self.is_ambient(v) } {
+                VehicleKind::Kept
+            } else {
+                VehicleKind::Ambient
+            }
+        };
+        // Everything is picked before anything is deleted: a ped's vehicle is read while the vehicle is still there.
+        let mut people = Vec::new();
+        for p in self.pool_live(Engine::PedPool)? {
+            if people.len() as u32 >= pop::MAX_PEDS_PER_SWEEP {
+                break;
+            }
+            if spared(p) || !near(p) || !unsafe { self.is_ambient(p) } {
+                continue;
+            }
+            let in_vehicle = self.ped_vehicle_ptr(p).map(kind_of);
+            if !pop::ped_goes(in_vehicle, traffic_off, peds_off)
+                || hidden.is_some_and(|h| self.script_ref(p).is_ok_and(|r| r == h))
+            {
+                continue;
+            }
+            people.push(p);
+        }
+        let mut cars = Vec::new();
+        if traffic_off {
+            for v in self.pool_live(Engine::VehiclePool)? {
+                if cars.len() as u32 >= pop::MAX_VEHICLES_PER_SWEEP {
+                    break;
+                }
+                if spared(v) || !near(v) || is_last_ride(v) || !unsafe { self.is_ambient(v) } {
+                    continue;
+                }
+                let Some(id) = self.entity_id(v) else {
+                    continue;
+                };
+                if unsafe { occupied(id) } {
+                    continue;
+                }
+                cars.push(v);
+            }
+        }
+        let (mut peds, mut vehicles) = (0u32, 0u32);
+        for p in people {
+            if unsafe { deletable(p, 0, 0, 0, 0, 0, 0) } {
+                unsafe { delete_ped(p, 0) };
+                peds += 1;
+            }
+        }
+        for v in cars {
+            unsafe { delete_vehicle(v, 0) };
+            vehicles += 1;
+        }
+        Ok((vehicles, peds))
+    }
+
     fn player_vehicle_ptr(&self) -> Option<usize> {
         let ped = self.local_ped().ok()?;
+        self.ped_vehicle_ptr(ped)
+    }
+
+    /// The vehicle a ped sits in, from its vehicle info (the engine's own pointer); None on foot or if it did not read.
+    fn ped_vehicle_ptr(&self, ped: usize) -> Option<usize> {
         let get = self.eng(Engine::PedComponent51).ok()?;
         let comp = unsafe {
             std::mem::transmute::<usize, unsafe extern "win64" fn(usize) -> usize>(get)(ped)
@@ -1088,6 +1230,13 @@ impl Game {
                     };
                 }
             }
+        }
+        if ped != 0
+            && plausible(ped)
+            && let Some(id) = self.entity_id(ped)
+        {
+            // v0.5.6: a ped GHST made (companion, swapped-in character) is never swept as ambient.
+            super::population::mark_ours(ped, id);
         }
         (ped != 0 && plausible(ped))
             .then_some(ped)

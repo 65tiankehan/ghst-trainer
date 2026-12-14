@@ -188,6 +188,15 @@ Kerosene (Copyright (c) 2026 ACDevkit and the Kerosene contributors) for the fue
 for the part natives, and kk-nice's PR #18 for Teleport to waypoint with the vehicle. All re-written in Rust under
 their MIT notices (quoted in THIRD_PARTY.md).
 
+## v0.5.6: Kerosene (MIT), Traffic and Pedestrians off
+
+Traffic off and Pedestrians off stay off by holding the density natives every update, the ambient vehicle range and
+ambient ped density at 0, and sweeping the ambient cars and people near the player every 400 ms. The method is
+Kerosene's "Density None" (Copyright (c) 2026 ACDevkit and the Kerosene contributors, MIT; its change is akarakalp's
+pull request #111; see THIRD_PARTY.md), re-written in Rust in `crates/ghst-trainer/src/game_actions/population.rs`
+and `viper_port.rs`. ViceHook and VINCO (MIT) were read for the same rows; they only hold the density natives.
+Nothing was copied from any of them.
+
 ## v0.5.5: Kerosene (MIT), character swap
 
 The order of the character swap (free the target, switch, reset the new character's flags, handle the old ped) follows

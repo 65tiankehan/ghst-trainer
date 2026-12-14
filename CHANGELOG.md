@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.5.6
+
+Fix for one thing: Traffic and Pedestrians set to off now keep the streets empty. The changed rows keep their orange
+star (test it in the game). Nothing here was tried in the game before release. Nothing else changed: no menu look,
+no new rows, no hotkeys, and both rows still start on at Medium every game start and are not saved.
+
+- **Traffic off / Pedestrians off stay off** (fixed). Cause, from the code (no in-game log yet): v0.5.5 only gave the
+  game a density of 0 every update. The game's density settings change how many *new* cars and people it makes, not
+  the ones already there, and nothing ever removed those, so cars and people were still around and kept coming back.
+  Now, for as long as a row is off: the density is held at 0 every update (as before), the range new cars are made
+  in (Traffic) and the ambient people density (Pedestrians) are held at 0 too, and every 400 ms the ambient cars or
+  people within 100 m are removed (at most 24 cars and 40 people a time, so a crowd goes over a few sweeps, not in
+  one hitch). The removal is the one Clear area uses. Never removed: you, your vehicle and who is in it (and the last vehicle you used, even parked), vehicles and
+  people GHST made (spawned vehicles, the companion, a swapped-in character), the story character a swap left beside
+  you, story characters and vehicles, and a vehicle with a non-random driver. Traffic off also removes the people
+  driving the traffic; Pedestrians off alone leaves them in their cars, Traffic off alone leaves people on foot.
+  Switching a row back on stops all of this at once and hands the game its own density back. Low and High keep
+  holding their density every update. Log lines: `traffic:` / `peds:` for each state change and for what the sweeps
+  removed (at most one line a kind every 5 s), and `traffic: sweep not done:` if a sweep cannot run (first 5 only).
+  The method is Kerosene's Density None (MIT, see THIRD_PARTY.md), re-written in Rust.
+- Parked cars and ambient police cars should count as traffic and be removed by the sweep too (not confirmed). Cars and people far from you
+  (more than 100 m) are left alone until you get closer.
+- Not done: the game's random trains and boats are not part of these rows (Vehicles has its own rows for them).
+
 ## v0.5.5
 
 Every new or changed row has the orange star (test it in the game). Nothing here was tried in the game before
