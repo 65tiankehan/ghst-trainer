@@ -2089,10 +2089,12 @@ mod tests {
     #[test]
     fn numbers_keep_their_defaults_until_set_and_a_real_zero_reads_as_zero() {
         assert_eq!(value(M::NosStrength), Value::Number(5.0));
-        ask(M::Traffic, Value::Number(0.0)).unwrap();
-        assert!(num(M::Traffic) < 1e-6);
-        ask(M::Traffic, Value::Number(1.0)).unwrap();
-        assert_eq!(value(M::Traffic), Value::Number(1.0));
+        // v0.5.5: Traffic level is a Low / Medium / High choice; Medium (1) is the default.
+        assert_eq!(value(M::Traffic), Value::Index(1));
+        ask(M::Traffic, Value::Index(0)).unwrap();
+        assert_eq!(value(M::Traffic), Value::Index(0));
+        ask(M::Traffic, Value::Index(1)).unwrap();
+        assert_eq!(value(M::Traffic), Value::Index(1));
         ask(M::Gravity, Value::Index(2)).unwrap();
         assert_eq!(value(M::Gravity), Value::Index(2));
         ask(M::Gravity, Value::Index(0)).unwrap();

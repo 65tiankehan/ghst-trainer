@@ -799,7 +799,7 @@ mod tests {
     }
 
     #[test]
-    fn every_v0_5_4_row_is_routed_and_the_dimmed_ones_are_not() {
+    fn every_v0_5_4_row_is_routed_and_the_formerly_dimmed_ones_are_too() {
         for p in leonida_menu::tree::pages() {
             for item in &p.items {
                 let new = item.id.starts_with("bank.")
@@ -820,7 +820,7 @@ mod tests {
             "custom.neon_front",
             "custom.light_colour",
         ] {
-            assert!(feat(id).is_none(), "{id} is dimmed");
+            assert!(feat(id).is_some(), "{id} is enabled and routed");
         }
     }
 
