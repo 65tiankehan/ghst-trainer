@@ -128,10 +128,84 @@ pub enum Engine {
     /// `void Ped_SetDamageMultiplier(CPed*, int type, float mult)` (`mult` in xmm2): stores one of the 19 damage
     /// multipliers of a ped; below 1e-6 the damage is dropped. VIper's `PED_SET_DAMAGE_MULTIPLIER`.
     PedSetDamageMultiplier,
+    // v0.5.3, for the ghost preview: VIper's direct vehicle creation (`viper-rt` `engine::create_vehicle` and the
+    // world insert of `add_entity_to_world_and_wake`; no physics wake, the ghost stays frozen), which needs a loaded model and never touches the vehicle cheat's slot.
+    /// `VehicleCreateParams::VehicleCreateParams(params*)`.
+    VehParamsCtor,
+    /// `CVehicle* CreateVehicleFromParams(params*)`: the synchronous creation vehicle population uses.
+    CreateVehicleFromParams,
+    /// `bool World_RegisterNewEntity(manager, entity, params*, int slot)` (-1: allocate).
+    WorldRegisterNewEntity,
+    /// Global: the world entity manager (from `WORLD_MANAGER_READ`'s `mov rcx, [rip + X]`).
+    WorldEntityManager,
+    /// `u64 World_Add(CEntity*, u32 location, u8, u8 skip_notify)`. Its location is [`Engine::ScriptOwnerDefault`]'s
+    /// global, which is VIper's `WORLD_DEFAULT_LOCATION` (both 0x0AB45DF0).
+    WorldAdd,
+    /// Global: the vehicle creation counter (`mov eax, [rip + X]` in the script vehicle creator).
+    VehicleCounter,
+    /// Destructor of the params' sub-object (a `jmp` thunk).
+    VehParamsSubDtor,
+    /// Releases the params' resource pointer (null-safe).
+    VehParamsRelease,
+    /// The game heap's free (a `jmp` thunk).
+    GameFree,
 }
 
 pub const DAMAGE_TYPES: i32 = 19;
-pub const ENGINE: usize = Engine::PedSetDamageMultiplier as usize + 1;
+pub const ENGINE: usize = Engine::GameFree as usize + 1;
+
+/// An entity's physics instance (0 until the world entity manager attaches it).
+pub const ENTITY_PHYSICS_INST: usize = 0x38;
+
+/// `VehicleCreateParams`, filled as the game's script vehicle creator fills it (VIper's `vehicle_params`).
+pub mod vehicle_params {
+    pub const SIZE: usize = 0x800;
+    /// How long a registered params block is kept before it is cleaned up (ms).
+    pub const KEEP_MS: u64 = 3000;
+    pub const MODEL_ID: usize = 0x630;
+    pub const KIND: usize = 0x634;
+    pub const KIND_VALUE: u64 = 0x0000_0007_0000_0005;
+    pub const ENTITY_TYPE: usize = 0x644;
+    pub const ENTITY_TYPE_VALUE: u16 = 6;
+    /// Four float4 rows: right, forward, up, position.
+    pub const MATRIX: usize = 0x650;
+    pub const COUNTER: usize = 0x2D0;
+    pub const HAS_VARIATION: usize = 0x129;
+    /// The script creator's other defaults, after the constructor: (offset, value, bytes).
+    pub const DEFAULTS: &[(usize, u32, usize)] = &[
+        (0x730, 0x10, 2),
+        (0x691, 1, 1),
+        (0x693, 0, 1),
+        (0x694, 0, 1),
+        (0x696, 1, 1),
+        (0x6E0, 6, 1),
+        (0x2D8, u32::MAX, 4),
+        (0x2DC, 0, 4),
+        (0x098, 0, 4),
+        (0x09D, 0, 1),
+        (0x6C4, 0, 1),
+        (0x6C6, 1, 1),
+        (0x120, 0, 4),
+        (0x0D8, 0, 4),
+        (0x0DC, 0, 4),
+        (0x6D6, 0, 1),
+        (0x6D8, 0, 4),
+        (0x6D7, 0, 1),
+        (0x695, 1, 1),
+        (0x277, 1, 1),
+    ];
+    pub const SUB_OBJECT: usize = 0x280;
+    pub const SUB_OBJECT_TAG: usize = 0xD0;
+    pub const SUB_OBJECT_TAG_VALUE: u64 = 0x16;
+    pub const BUFFER_A_TAG: usize = 0x158;
+    pub const BUFFER_A_TAG_VALUE: u64 = 0x10;
+    pub const BUFFER_A_LEN: usize = 0x144;
+    pub const BUFFER_A_CAP: usize = 0x140;
+    pub const BUFFER_A: usize = 0x148;
+    pub const RESOURCE: usize = 0x130;
+    pub const BUFFER_B_LEN: usize = 0xCC;
+    pub const BUFFER_B: usize = 0xD0;
+}
 
 /// Where the hooked call is: 12 bytes before the cheat input function (`call +7; mov al, 1; add rsp, 28h; ret`).
 pub const HOOK_CALL_BEFORE_PAD_INPUT: usize = 12;
@@ -660,6 +734,71 @@ pub const ENGINE_SITES: [EngineSite; ENGINE] = [
         "56 48 83 EC 30 C5 F8 29 74 24 20 C5 F8 28 F2 89 D6 E8 5A 9F FF FF 48 85",
         "56 48 83 EC 30 C5 F8 29 74 24 20 C5 F8 28 F2 89 D6 E8 ?? ?? ?? ?? 48 85",
     ),
+    site(
+        Engine::VehParamsCtor,
+        "VEH_PARAMS_CTOR",
+        0x0528_5AB0,
+        "56 57 53 48 83 EC 30 C5 F8 29 74 24 20 31 C0",
+        "56 57 53 48 83 EC 30 C5 F8 29 74 24 20 31 C0",
+    ),
+    site(
+        Engine::CreateVehicleFromParams,
+        "CREATE_VEHICLE_FROM_PARAMS",
+        0x0236_3CB0,
+        "56 48 83 EC 20 48 89 CE E8 D3 FF FF FF 84 C0 74 4C",
+        "56 48 83 EC 20 48 89 CE E8 ?? ?? ?? ?? 84 C0 74 4C",
+    ),
+    site(
+        Engine::WorldRegisterNewEntity,
+        "WORLD_REGISTER_NEW_ENTITY",
+        0x00A7_E7E0,
+        "56 57 53 48 83 EC 20 4C 89 C3 48 89 D7 48 89 CE",
+        "56 57 53 48 83 EC 20 4C 89 C3 48 89 D7 48 89 CE",
+    ),
+    EngineSite {
+        site: Engine::WorldEntityManager,
+        viper: "WORLD_MANAGER_READ",
+        rva: 0x00C2_FA70,
+        bytes: "48 8B 0D B9 B2 D7 08",
+        pattern: "48 8B 0D ?? ?? ?? ??",
+        global: Some((3, 7)),
+    },
+    site(
+        Engine::WorldAdd,
+        "WORLD_ADD",
+        0x0509_C0B0,
+        "48 83 EC 58 31 C0 44 88 4C 24 28 45 31 C9 66 C7 44 24 30 FF FF C7 44 24",
+        "48 83 EC 58 31 C0 44 88 4C 24 28 45 31 C9 66 C7 44 24 30 FF FF C7 44 24",
+    ),
+    EngineSite {
+        site: Engine::VehicleCounter,
+        viper: "VEHICLE_COUNTER_READ",
+        rva: 0x04AB_8BED,
+        bytes: "8B 05 5D 2B 76 05",
+        pattern: "8B 05 ?? ?? ?? ??",
+        global: Some((2, 6)),
+    },
+    site(
+        Engine::VehParamsSubDtor,
+        "VEH_PARAMS_SUB_DTOR",
+        0x0528_58A0,
+        "E9 2B 00 00 00 CC",
+        "E9 2B 00 00 00 CC",
+    ),
+    site(
+        Engine::VehParamsRelease,
+        "VEH_PARAMS_RELEASE",
+        0x0522_4170,
+        "48 85 C9 0F 85 07 00 00 00 C3",
+        "48 85 C9 0F 85 07 00 00 00 C3",
+    ),
+    site(
+        Engine::GameFree,
+        "GAME_FREE",
+        0x04D9_C130,
+        "E9 1B 00 00 00 CC",
+        "E9 1B 00 00 00 CC",
+    ),
 ];
 
 /// How a site was taken.
@@ -892,6 +1031,9 @@ mod tests {
         assert_eq!(found.get(Engine::ScriptThreads), Some(0x09DF_7858));
         assert_eq!(found.get(Engine::ScriptOwnerDefault), Some(0x0AB4_5DF0));
         assert_eq!(found.get(Engine::AnimSceneManager), Some(0x0A9E_CAC8));
+        // v0.5.3's vehicle creation globals, VIper's WORLD_ENTITY_MANAGER and VEHICLE_COUNTER.
+        assert_eq!(found.get(Engine::WorldEntityManager), Some(0x099A_AD30));
+        assert_eq!(found.get(Engine::VehicleCounter), Some(0x0A21_B750));
         // VIper's TIME_WARP_BLOCKED, from TIME_SCALE_SET's own bytes.
         let s = &ENGINE_SITES[Engine::TimeScaleSet as usize];
         let b = bytes(s.bytes);

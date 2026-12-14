@@ -37,20 +37,20 @@ const GET_PERSCHAR_INDEX_FROM_PED_INDEX: u64 = 0xC2AF_EF69_CD5E_1C47;
 /// `VI_GET_PERSCHAR_CHARACTER_HASH(entity perschar) -> int`.
 const VI_GET_PERSCHAR_CHARACTER_HASH: u64 = 0xE14D_40F7_F7B2_B95D;
 const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
-const IS_PED_DEAD_OR_DYING: u64 = 0x7736_AFC7_CCE8_2124;
+pub(super) const IS_PED_DEAD_OR_DYING: u64 = 0x7736_AFC7_CCE8_2124;
 const IS_PED_HUMAN: u64 = 0x566D_8862_467F_F9E2;
 const IS_PED_IN_ANY_VEHICLE: u64 = 0xE2DA_35F4_6685_4298;
 const IS_PLAYER_SWITCH_IN_PROGRESS: u64 = 0xAD68_86E2_12DF_34E0;
 /// `_0xDDDB538E4C474272() -> bool`: worldsmith's CHARACTER_IS_SWITCHING.
 const CHARACTER_IS_SWITCHING: u64 = 0xDDDB_538E_4C47_4272;
-const IS_SCREEN_FADED_OUT: u64 = 0x20D0_07B8_0AB8_D37F;
+pub(super) const IS_SCREEN_FADED_OUT: u64 = 0x20D0_07B8_0AB8_D37F;
 /// `_0x5729033625EDA6F2() -> bool`: worldsmith's IS_CUTSCENE_PLAYING.
-const IS_CUTSCENE_PLAYING: u64 = 0x5729_0336_25ED_A6F2;
+pub(super) const IS_CUTSCENE_PLAYING: u64 = 0x5729_0336_25ED_A6F2;
 const GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS: u64 = 0x4F1E_D7B7_E766_0CD7;
 const GET_ENTITY_MODEL: u64 = 0x6DEF_2C9A_2589_560C;
 const REQUEST_MODEL: u64 = 0x9DB9_03CF_05D7_01C5;
 const HAS_MODEL_LOADED: u64 = 0x622A_2E49_ED7C_4747;
-const SET_MODEL_AS_NO_LONGER_NEEDED: u64 = 0xD742_B065_B526_9106;
+pub(super) const SET_MODEL_AS_NO_LONGER_NEEDED: u64 = 0xD742_B065_B526_9106;
 const SET_ENTITY_AS_MISSION_ENTITY: u64 = 0xF7D1_A791_23E6_3D77;
 /// `DELETE_PED(Ped*)`: takes the address of the 16-byte reference (modpapi/scripthook-vi `docs/TRAINER.md:299`).
 const DELETE_PED: u64 = 0x066C_9A3A_33F1_0EBF;
@@ -205,7 +205,7 @@ impl Game {
 
     /// # Safety
     /// On the title's thread, from the deferred call.
-    unsafe fn yes_of(&self, hash: u64, args: &[u64]) -> bool {
+    pub(super) unsafe fn yes_of(&self, hash: u64, args: &[u64]) -> bool {
         // SAFETY: forwarded.
         unsafe { self.opt_native(hash, args) }.is_some_and(|r| r[0] & 0xFF != 0)
     }

@@ -340,7 +340,7 @@ impl Game {
         mem::read_u64(arch + eng::ARCHETYPE_MODEL_HASH).unwrap_or(0)
     }
 
-    fn heading_of(&self, ent: usize) -> Option<f32> {
+    pub(super) fn heading_of(&self, ent: usize) -> Option<f32> {
         let b = mem::read_vec(ent + eng::ENTITY_FORWARD, 8)?;
         let x = f32::from_le_bytes(b[0..4].try_into().ok()?);
         let y = f32::from_le_bytes(b[4..8].try_into().ok()?);
@@ -409,7 +409,7 @@ impl Game {
         Ok((id, kind))
     }
 
-    fn model_id_loaded(&self, id: u32) -> Result<bool, String> {
+    pub(super) fn model_id_loaded(&self, id: u32) -> Result<bool, String> {
         let at = self.eng(Engine::HasModelLoaded)?;
         // SAFETY: the game's function at a site checked by its bytes.
         let loaded =

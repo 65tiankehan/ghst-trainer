@@ -20,10 +20,9 @@ use std::time::{Duration, Instant};
 
 use crate::actions::Player;
 use crate::font::FontSource;
-use crate::hotkeys::{Action, Hotkeys, VK_F1, YieldToVictory};
-use crate::input::{Held, Keys, Withheld};
+use crate::input::{Held, Keys, VK_F1, Withheld, YieldToVictory};
 use crate::knobs;
-use crate::model::{Backend as _, Input, Menu, Value, View};
+use crate::model::{Input, Menu, View};
 use crate::paint::{Anim, Fonts, Layers, paint_with};
 use crate::tree::{Leonida, pages};
 
@@ -242,7 +241,20 @@ impl App {
         if was_open && !self.menu.is_open() {
             self.closing_since = Some(Instant::now());
         }
+        self.publish_ghost_row();
         changed
+    }
+
+    /// Settings > Ghost preview: tells the game thread which vehicle model row is highlighted in the open menu.
+    fn publish_ghost_row(&self) {
+        let model = if self.menu.is_open() {
+            self.menu
+                .selected()
+                .and_then(|i| i.id.strip_prefix(crate::tree::MODEL_PREFIX))
+        } else {
+            None
+        };
+        knobs::set_ghost_row(model);
     }
 
     pub fn note_pad(&mut self, pad: bool) {
@@ -262,28 +274,6 @@ impl App {
         self.typed_at = None;
         self.weights.clear();
         self.last = None;
-    }
-
-    /// Does a hotkey's action, as its row on the menu would (a toggle flips); what happened, for the log.
-    pub fn hotkey(&mut self, action: Action) -> String {
-        let item = action.item;
-        let value = if action.toggle {
-            Value::Bool(!matches!(self.backend.value(item), Value::Bool(true)))
-        } else {
-            Value::None
-        };
-        let done = self
-            .backend
-            .available(item)
-            .and_then(|()| self.backend.set(item, value));
-        match done {
-            Ok(line) => format!(
-                "hotkey {}: {}",
-                action.name,
-                line.unwrap_or_else(|| "done".into())
-            ),
-            Err(why) => format!("hotkey {}: not done: {why}", action.name),
-        }
     }
 
     /// A new picture if the view, the scale, or an animation clock changed since the last.
@@ -448,10 +438,7 @@ fn run() {
     let mut typed = Typable::default();
     let mut withheld = Withheld::default();
     let mut pads = crate::poll::Pads::default();
-    let mut hotkeys = Hotkeys::default();
     let mut yielder = YieldToVictory::default();
-    let bindings = crate::hotkeys::bindings();
-    let hot_keys = Hotkeys::keys(bindings);
     let mut version = 0u64;
     loop {
         let now = Instant::now();
@@ -491,14 +478,6 @@ fn run() {
         if yielder.step(app.menu.is_open(), focused && crate::poll::down(VK_F1)) {
             changed |= app.handle(Input::Toggle);
             knobs::log("F1: GHST's menu closed for VIctory's F1 menu");
-        }
-        // Hotkeys: looked at with the game in front only, and never kept from it.
-        for action in hotkeys.step(bindings, |vk| {
-            focused && hot_keys.contains(&vk) && crate::poll::down(vk)
-        }) {
-            let line = app.hotkey(action);
-            knobs::log(&line);
-            changed = true;
         }
         let open = app.menu.is_open();
         SEARCHING.store(u16::from(app.menu.searching()), Ordering::Relaxed);

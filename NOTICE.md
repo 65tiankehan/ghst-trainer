@@ -29,11 +29,12 @@ listed there.
 ## viper-community/viper, GPL-3.0-or-later
 
 <https://github.com/viper-community/viper>. GHST Trainer copies VIper's trainer (`mods/examples/trainer`): its
-pages, rows, numbers (fast run 1.5, slow motion 0.3, boost 50 m/s, more power 50 %, 250 rounds) and hotkeys, moved
-off VIctory's keys. From `crates/viper-layout/src/game.rs`: the engine sites in `crates/leonida-sites/src/engine.rs`
+pages, rows, numbers (fast run 1.5, slow motion 0.3, boost 50 m/s, more power 50 %, 250 rounds) and hotkeys (moved
+off VIctory's keys; removed in v0.5.3). From `crates/viper-layout/src/game.rs`: the engine sites in `crates/leonida-sites/src/engine.rs`
 (names, addresses, bytes and the offsets used with them), the weather names and hashes, and the hashes and argument
 shapes of the script commands in `crates/ghst-trainer/src/game_actions/viper.rs`; from `crates/viper-rt/src/engine.rs`
-and `crates/viper/src/{game,vehicles,ped_state}.rs`: how each row is done (re-written here for this DLL's call
+and `crates/viper/src/{game,vehicles,ped_state}.rs`: how each row is done (v0.5.3's Ghost preview re-writes
+`create_vehicle` and the world insert of `add_entity_to_world_and_wake`, `crates/ghst-trainer/src/game_actions/ghost.rs`) (re-written here for this DLL's call
 path). Files with VIper's material say so in their header.
 
 ## kylepelham / El1xr, GPL-3.0

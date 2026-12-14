@@ -27,7 +27,7 @@
 //!
 //! Modified 2026-11-30 for GHST Trainer: VIper's rows ([`viper`]) and weather types; under the loader lock only the
 //! hooked call is found and redirected, the rest is looked for on a thread of ours ([`scan`]); the nine vehicle
-//! cheats' rows gave way to the model list and F5.
+//! cheats' rows gave way to the model list.
 //!
 //! Modified 2026-11-30 for leonida-trainer: on by default; the ped-position write experiment
 //! (`LEONIDA_GAME_ACTIONS_WARP`, `nudge`), `lift` and `native` were removed; spawning by model name was added
@@ -57,6 +57,7 @@ use crate::place;
 
 mod character_swap;
 mod fixes;
+mod ghost;
 mod god;
 mod ground;
 mod heat;
@@ -225,6 +226,14 @@ fn class_of_key(key: u64) -> Class {
         .chain(classes::AIRCRAFT.iter())
         .find(|m| model_key(m) == key)
         .map_or(Class::Land, |m| classes::class_of(m))
+}
+
+/// Whether the model of `key` is a trailer or a train car, which Spawn inside never puts you in.
+fn stays_in_front(key: u64) -> bool {
+    classes::GAME_CLASS
+        .iter()
+        .any(|(m, c)| matches!(c, classes::Game::Trailer | classes::Game::Train) && model_key(m) == key)
+        || classes::TRAINS.iter().any(|m| model_key(m) == key)
 }
 
 /// A model's key in the title: the low 64 bits of MurmurHash3_x64_128 (seed 0) of its ASCII-lower-cased name. The
@@ -766,6 +775,8 @@ impl Game {
                 Ok("weather runs again".into())
             }
             Request::Spawn(key) if self.natives.find(nat::N::REQUEST_MODEL.hash).is_some() => {
+                // SAFETY: forwarded from this function's contract.
+                unsafe { self.ghost_stop("you are spawning a vehicle") };
                 // v0.3.1 spawned at once and a model not yet in memory gave nothing. The model is asked for first
                 // (REQUEST_MODEL with the 64-bit key, as MandyMenu does: `src/spawn.rs:536-552`, GPL-3.0) and held
                 // for SPAWN_HOLD before the spawn; HAS_MODEL_LOADED is not polled (MandyMenu: it faults off a script).
@@ -778,6 +789,8 @@ impl Game {
                 ))
             }
             Request::Spawn(key) | Request::SpawnHeld(key) => {
+                // SAFETY: forwarded from this function's contract.
+                unsafe { self.ghost_stop("you are spawning a vehicle") };
                 let ped = self.ped().ok_or("no player")?;
                 let spawn = self.spawn_function()?;
                 let call: unsafe extern "win64" fn(u64) =
@@ -1144,6 +1157,10 @@ impl Game {
                 self.keep_spawn(frame);
             }
         }
+        if ghost::busy() {
+            // SAFETY: forwarded from this function's contract.
+            unsafe { self.keep_ghost(frame) };
+        }
         if CLOCK_SYNC.load(Ordering::Relaxed) && self.sites.has(CLOCK_SITES) {
             let (hour, minute, second) = local_time();
             if self
@@ -1183,6 +1200,7 @@ fn work_waits(frame: u64) -> bool {
         || viper_port::keep_due(frame)
         || viper_port::busy()
         || ground::busy() || character_swap::busy()
+        || ghost::busy()
 }
 
 /// How many of the title's updates apart god mode is given to the player again while it is on.
@@ -1333,7 +1351,6 @@ fn ours(id: &str) -> bool {
         || matches!(
             id,
             "player.heal"
-                | "hotkey.spawn_vehicle"
                 | "world.inspect"
                 | "weather.natural"
                 | "player.god"
@@ -1391,9 +1408,6 @@ fn available(id: &str) -> Option<Result<(), String>> {
     Some(match id {
         "player.heal" => game.heal_ready(),
         "world.inspect" => game.ready(&[], false),
-        "hotkey.spawn_vehicle" => game
-            .ready(&[Site::CheatTable, Site::PlayerPed], true)
-            .and_then(|()| game.spawn_function().map(|_| ())),
         "player.god" => game.ready(&[], true).and_then(|()| {
             [PLAYER_PED_ID, SET_ENTITY_INVINCIBLE]
                 .iter()
@@ -1534,13 +1548,6 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
             Request::Heal,
             "Healing: natives first, the game's cheat if still short.".into(),
         ),
-        ("hotkey.spawn_vehicle", _) => {
-            let name = viper::config().vehicle.clone();
-            asked(
-                Request::Spawn(model_key(&name)),
-                format!("Asked the title's vehicle spawn for {name}."),
-            )
-        }
         ("world.inspect", _) => asked(Request::Info, "Written to ghst-trainer.log.".into()),
         ("weather.natural", _) => asked(
             Request::WeatherFree,
@@ -2327,7 +2334,8 @@ mod tests {
                 || id.starts_with("menu.")
                 || id.starts_with("settings.")
                 || id.starts_with("hdr.")
-                || *id == "world.mission_patches";
+                || *id == "world.mission_patches"
+                || *id == "vehicles.spawn_mode";
             assert_eq!(ours(id), !menus, "{id}");
         }
         for id in [

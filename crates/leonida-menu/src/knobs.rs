@@ -187,3 +187,27 @@ pub fn yourself_chip() -> bool {
 
 /// Settings > Previews: the picture box under the menu (v0.5.1; on by default).
 pub static PREVIEWS: AtomicBool = AtomicBool::new(true);
+
+/// Settings > Ghost preview (v0.5.3): the vehicle model row highlighted while the menu is open, published by the menu
+/// thread for the game thread. [GHOST_WANTED] is the cheap check the game thread makes every update.
+static GHOST_ROW: Mutex<Option<String>> = Mutex::new(None);
+static GHOST_WANTED: AtomicBool = AtomicBool::new(false);
+
+/// The menu thread: the highlighted spawn row's model name while the menu is open, else `None`.
+pub fn set_ghost_row(model: Option<&str>) {
+    let mut row = GHOST_ROW.lock().unwrap_or_else(|e| e.into_inner());
+    if row.as_deref() != model {
+        *row = model.map(str::to_owned);
+    }
+    GHOST_WANTED.store(model.is_some(), Ordering::Relaxed);
+}
+
+/// The game thread: whether a vehicle row is highlighted in the open menu (no lock).
+pub fn ghost_wanted() -> bool {
+    GHOST_WANTED.load(Ordering::Relaxed)
+}
+
+/// The game thread: the highlighted vehicle row's model name, if any.
+pub fn ghost_row() -> Option<String> {
+    GHOST_ROW.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}

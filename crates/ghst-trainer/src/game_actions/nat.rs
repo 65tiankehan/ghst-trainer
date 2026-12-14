@@ -224,6 +224,12 @@ impl N {
         hash: 0x294E_68AB_8261_0485,
         slots: 3,
     };
+    /// natives-1794606036.json:961 (corroborated, entity, int alpha, bool skin)
+    pub const SET_ENTITY_ALPHA: N = N {
+        name: "SET_ENTITY_ALPHA",
+        hash: 0xE261_8458_F208_96D4,
+        slots: 4,
+    };
     /// natives-1794606036.json:969 (corroborated, entity, bool, bool, bool)
     pub const SET_ENTITY_COLLISION: N = N {
         name: "SET_ENTITY_COLLISION",
