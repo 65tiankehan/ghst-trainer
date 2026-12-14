@@ -32,9 +32,11 @@ pub mod gdi;
 #[cfg(windows)]
 mod gdiplus;
 pub mod input;
+pub mod kit;
 pub mod knobs;
 pub mod model;
 pub mod paint;
+pub mod parts_data;
 pub mod peds;
 pub mod picture;
 #[cfg(windows)]
