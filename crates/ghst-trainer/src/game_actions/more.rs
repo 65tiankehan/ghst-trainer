@@ -17,7 +17,7 @@ use leonida_menu::model::Value;
 use leonida_menu::tree::{ATTRIBUTE_LABELS, GRAVITY_LABELS, LEVEL_LABELS, WEAPON_SETS};
 
 use super::nat::{self, N, f, out_f, out_i, out_v3, v3};
-use super::{Game, joaat};
+use super::{Game, joaat, population};
 use crate::log::line as log;
 
 /// An entity reference: two slots.
@@ -385,6 +385,9 @@ static SAVED: Mutex<[Option<[f32; 3]>; 2]> = Mutex::new([None, None]);
 const JUGGER_LOG_MAX: u32 = 8;
 static JUGGER_LOGS: AtomicU32 = AtomicU32::new(0);
 static JUGGER_ERRS: AtomicU32 = AtomicU32::new(0);
+/// How many failed traffic / pedestrian sweeps the log shows in one run (a sweep runs a few times a second).
+const SWEEP_ERR_LOG_MAX: u32 = 5;
+static SWEEP_ERRS: AtomicU32 = AtomicU32::new(0);
 static JUGGER: Mutex<(f32, Vec<(H, u64)>)> = Mutex::new((0.0, Vec::new()));
 static JUMPED: AtomicBool = AtomicBool::new(false);
 /// Clean spawned cars: on until the menu turns it off.
@@ -1370,14 +1373,19 @@ impl Game {
                     self.call(N::SET_GRAVITY_LEVEL, &[level as u64])?;
                     Ok(format!("gravity {}", GRAVITY_LABELS[level]))
                 }
-                M::Traffic => Ok(format!(
-                    "traffic level {}",
-                    LEVEL_LABELS[(num(M::Traffic) as usize).min(2)]
-                )),
-                M::Peds => Ok(format!(
-                    "pedestrian level {}",
-                    LEVEL_LABELS[(num(M::Peds) as usize).min(2)]
-                )),
+                // v0.5.6: the state is read back from the rows themselves; what holds it is in [Game::keep_more].
+                M::TrafficOn | M::PedsOn | M::Traffic | M::Peds => {
+                    if !on(M::TrafficOn) || !on(M::PedsOn) {
+                        population::sweep_now();
+                    }
+                    let level = |is_on: bool, m: M| {
+                        is_on.then(|| LEVEL_LABELS[(num(m) as usize).min(2)])
+                    };
+                    Ok(population::state_line(
+                        level(on(M::TrafficOn), M::Traffic),
+                        level(on(M::PedsOn), M::Peds),
+                    ))
+                }
                 M::Rain => {
                     self.call(N::SET_RAIN, &[f(num(M::Rain).clamp(0.0, 1.0))])?;
                     Ok(format!("rain {:.2}", num(M::Rain)))
@@ -1869,8 +1877,13 @@ impl Game {
         // ViceMenu menu.cpp:313-323, 332-335: the per-frame multipliers.
         // v0.5.5: traffic and people are separate. Off means density 0; on means the level (Medium = 1.0, the game's
         // own, so nothing is overridden until a row is changed). Re-applied every frame.
-        let traffic = density(on(M::TrafficOn), num(M::Traffic));
-        let peds = density(on(M::PedsOn), num(M::Peds));
+        // v0.5.6: the density natives only change what the game makes next, never what is already there, so while a
+        // row is off the ambient range is held at 0 too and a throttled sweep removes the ambient cars or people that
+        // are in reach (Kerosene's Density None, MIT; see [population]).
+        let traffic_off = !on(M::TrafficOn);
+        let peds_off = !on(M::PedsOn);
+        let traffic = density(!traffic_off, num(M::Traffic));
+        let peds = density(!peds_off, num(M::Peds));
         // SAFETY: forwarded; each takes one float.
         unsafe {
             if (traffic - 1.0).abs() > 1e-3 && missing(self, M::Traffic).is_none() {
@@ -1881,6 +1894,12 @@ impl Game {
                 ] {
                     let _ = self.call(n, &[f(traffic.max(0.0))]);
                 }
+                if traffic_off {
+                    let _ = self.call(
+                        N::SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME,
+                        &[f(0.0)],
+                    );
+                }
             }
             if (peds - 1.0).abs() > 1e-3 && missing(self, M::Peds).is_none() {
                 for n in [
@@ -1888,6 +1907,26 @@ impl Game {
                     N::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME,
                 ] {
                     let _ = self.call(n, &[f(peds.max(0.0))]);
+                }
+                if peds_off {
+                    let _ = self.call(
+                        N::SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME,
+                        &[f(0.0)],
+                    );
+                }
+            }
+            if (traffic_off || peds_off) && population::take_sweep_slot(Instant::now()) {
+                match self.sweep_population(traffic_off, peds_off) {
+                    Ok((vehicles, people)) => {
+                        for line in population::note_sweep(vehicles, people, Instant::now()) {
+                            log(&line);
+                        }
+                    }
+                    Err(why) if SWEEP_ERRS.fetch_add(1, Ordering::Relaxed) < SWEEP_ERR_LOG_MAX => {
+                        let row = if traffic_off { "traffic" } else { "peds" };
+                        log(&format!("{row}: sweep not done: {why}"));
+                    }
+                    Err(_) => {}
                 }
             }
             if FAST_RUN_HELD.load(Ordering::Relaxed)

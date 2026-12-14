@@ -385,6 +385,11 @@ fn hidden() -> std::sync::MutexGuard<'static, Option<[u64; 2]>> {
     HIDDEN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The story character a swap hid and keeps beside you (its script reference), if any: never swept as ambient.
+pub(super) fn hidden_ref() -> Option<[u64; 2]> {
+    *hidden()
+}
+
 fn watch() -> std::sync::MutexGuard<'static, Option<Watched>> {
     WATCH.lock().unwrap_or_else(|e| e.into_inner())
 }

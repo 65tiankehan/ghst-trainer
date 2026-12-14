@@ -458,6 +458,18 @@ impl N {
         hash: 0x5E3F_C767_85AA_9EBC,
         slots: 1,
     };
+    /// natives-1794606036.json:895 (inferred-medium, float): v0.5.6, held at 0 while Traffic is off (Kerosene src/world.cpp).
+    pub const SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME: N = N {
+        name: "SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME",
+        hash: 0xFA3F_F61B_2CBD_A50C,
+        slots: 1,
+    };
+    /// natives-1794606036.json:6663 (guide, float): v0.5.6, held at 0 while Pedestrians are off (Kerosene src/world.cpp).
+    pub const SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME: N = N {
+        name: "_SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME",
+        hash: 0x1DF5_91DA_54F2_AAC0,
+        slots: 1,
+    };
     /// natives-1794606036.json:933 (corroborated, bool)
     pub const SET_CREATE_RANDOM_COPS: N = N {
         name: "SET_CREATE_RANDOM_COPS",
@@ -778,6 +790,15 @@ mod tests {
         assert_eq!(N::SET_VEHICLE_DIRT_LEVEL.hash, 0x116E_A2F5_8A73_CB9F);
         // MandyMenu's SET_PLAYER_WANTED_LEVEL handler (spawn.rs:54, 0x3E91DB0) is this hash's in the NativeDB.
         assert_eq!(N::VI_RAISE_PLAYER_WANTED_LEVEL.hash, 0x88C9_7E5E_37D8_2C5F);
+        // v0.5.6: the two natives Traffic / Pedestrians off hold at 0 (NativeDB json lines 895 and 6663).
+        assert_eq!(
+            N::SET_AMBIENT_VEHICLE_RANGE_MULTIPLIER_THIS_FRAME.hash,
+            0xFA3F_F61B_2CBD_A50C
+        );
+        assert_eq!(
+            N::SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME.hash,
+            0x1DF5_91DA_54F2_AAC0
+        );
         assert_eq!(N::SET_ENTITY_HEALTH.slots, 7);
         assert_eq!(N::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS.slots, 9);
     }

@@ -707,6 +707,10 @@ impl Game {
         };
         *watch() = None;
         refresh_busy();
+        // v0.5.6: a vehicle GHST spawned is never swept as traffic.
+        if let Some(id) = read_u32(veh + eng::ENTITY_ID) {
+            super::population::mark_ours(veh, id);
+        }
         let first = self.position_of(veh);
         if let Some([x, y, h]) = w.water {
             let on = [x, y, h + place::BOAT_ABOVE_WATER];

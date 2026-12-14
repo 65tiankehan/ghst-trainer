@@ -492,6 +492,9 @@ impl Game {
             } else {
                 self.release_params(params);
             }
+            if let Some(id) = read_u32(veh + eng::ENTITY_ID) {
+                super::population::mark_ours(veh, id);
+            }
             Ok(veh)
         }
     }
