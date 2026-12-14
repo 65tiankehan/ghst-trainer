@@ -102,11 +102,15 @@ pub const MONEY_PRESETS: [(&str, &str, i64); 8] = [
 ];
 
 /// Help of the neon zone rows, which stay dimmed: the game's neon is one kit for the whole car (Neon kit, below).
-const NEON_WHY: &str = "Dimmed: this game's neon is one kit that lights every zone at once (Neon kit below). No part for the front, sides or rear alone is known, so these can't be set apart.";
+pub const NEON_WHY: &str = "Dimmed: this game's neon is one kit that lights every zone at once (Neon kit below). No part for the front, sides or rear alone is known, so these can't be set apart.";
 /// Help of the light colour row, still dimmed after v0.4.2's crash.
-const LIGHT_WHY: &str = "Dimmed: v0.4.2 set the headlight colour through an unverified native and the game crashed after the fifth change. The game has a Headlight Tint part slot, but its part ids aren't known, so there is no other safe way yet.";
+pub const LIGHT_WHY: &str = "Dimmed: v0.4.2 set the headlight colour through an unverified native and the game crashed after the fifth change. The game has a Headlight Tint part slot, but its part ids aren't known, so there is no other safe way yet.";
+/// Help of the dimmed Stock row.
+pub const STOCK_WHY: &str = "Dimmed: putting the factory look back means taking parts off, and the game's remove native ignores the parts a paint or neon kit stands for.";
+/// Help of the dimmed Siren row.
+pub const SIREN_WHY: &str = "Dimmed: the game's siren is four parts that only go on through its internal part routine (Kerosene found the add native refuses them outside a police car's kit). GHST doesn't call that routine blind.";
 /// Help of the Customize rows that need the game's own part routine (not the add native), which GHST doesn't call.
-const PART_ROUTINE_WHY: &str = "Dimmed: these parts aren't in the add native's reach (their ids aren't known, or the game refuses them outside the car's own kit). Fitting them needs the game's internal part routine with its item definitions, which GHST doesn't call blind.";
+pub const PART_ROUTINE_WHY: &str = "Dimmed: these parts aren't in the add native's reach (their ids aren't known, or the game refuses them outside the car's own kit). Fitting them needs the game's internal part routine with its item definitions, which GHST doesn't call blind.";
 /// gta6master's attribute names (`src/app.cpp:528`), in its order.
 pub const ATTRIBUTE_LABELS: [&str; 4] = ["Health", "Stamina", "Melee", "Focus"];
 /// ViceMenu's cheat weapon sets (`menu/menu.cpp:110-112`): row id, label, the collection's name.
@@ -909,7 +913,7 @@ pub fn pages() -> Vec<Page> {
         page("go.customize", "Customize", "Nitrous, performance, paint, tint, neon, wheels and rims for the vehicle you're in.", CUSTOMIZE).new_test(),
         Item::header("hdr.vehicle.mycars", "My cars"),
         action("garage.list", "List my cars", "Read-only: writes the cars you own (model, garage slot, record) and how many to ghst-trainer.log (lines start garage:), and says the count. Changes nothing. The way worldsmith by worldsmithh reads the garage, written anew for GHST.").new_ok().new_test(),
-        action("garage.spawn_all", "Spawn all my cars around me", "Brings every car you own (up to 40) in a ring around you, spaced by how many there are, nose to the middle: a few a frame, each model loaded first. Each new car is then linked to its garage record so it is your car with its look. If the game keeps only one spawned car at a time, it stops and says so. Clear my spawned cars removes them. Back up your save first.").new_ok().new_test(),
+        action("garage.spawn_all", "Spawn all my cars around me", "Brings every car you own (up to 40) in a ring around you, spaced by how many there are, nose to the middle: a few a frame, each model loaded first. Each is made directly (as the ghost preview makes its car), so the car you spawned last stays, and is then linked to its garage record so it is your car with its look; where the game refuses the link it is still the same model. Clear my spawned cars removes them. Back up your save first.").new_ok().new_test(),
         action("garage.clear", "Clear my spawned cars", "Removes the cars Spawn all my cars around me made that are still there (not the one you're in). Your garage list is not touched.").new_ok().new_test(),
         Item::header("hdr.vehicle.fuel", "Fuel & gauges"),
         action("fuel.refuel", "Refuel", "Fills the tank of the vehicle you're in (the game's own fuel natives, Kerosene's way).").new_ok().new_test(),
@@ -946,7 +950,7 @@ pub fn pages() -> Vec<Page> {
             Item::new("custom.wheels", "Wheel style", "The game's wheel styles (unnamed, by number).", Kind::Choice(&WHEEL_LABELS)).new_ok().new_test(),
             page("go.rims", "Rims", "Every rim the game has, by its shop name (475). Type to filter.", RIMS_PAGE).new_ok().new_test(),
             action("custom.random", "Random custom", "A random primary and secondary paint, tint, wheel style and rims.").new_ok().new_test(),
-            action("custom.stock", "Stock", "Dimmed: putting the factory look back means taking parts off, and the game's remove native ignores the parts a paint or neon kit stands for.").pending(),
+            action("custom.stock", "Stock", STOCK_WHY).pending(),
             toggle("custom.neon_front", "Neon front", NEON_WHY).new_ok().pending(),
             toggle("custom.neon_sides", "Neon sides", NEON_WHY).new_ok().pending(),
             toggle("custom.neon_rear", "Neon rear", NEON_WHY).new_ok().pending(),
@@ -957,7 +961,7 @@ pub fn pages() -> Vec<Page> {
             action("custom.body", "Body parts", PART_ROUTINE_WHY).new_ok().pending(),
             action("custom.plates", "Plates", PART_ROUTINE_WHY).new_ok().pending(),
             action("custom.horn", "Horn", PART_ROUTINE_WHY).new_ok().pending(),
-            action("custom.siren", "Siren", "Dimmed: the game's siren is four parts that only go on through its internal part routine (Kerosene found the add native refuses them outside a police car's kit). GHST doesn't call that routine blind.").new_ok().pending(),
+            action("custom.siren", "Siren", SIREN_WHY).new_ok().pending(),
         ],
         searchable: false,
         tab: false,

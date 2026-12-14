@@ -46,6 +46,16 @@ pub fn place(x: i32, y: i32, client_width: i32, width: u32, margin: i32, left: b
     }
 }
 
+/// Premultiplied RGBA to the BGRA the layered window takes (the speedometer's panel).
+pub fn bgra(rgba: &[u8]) -> Vec<u8> {
+    rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], p[3]]).collect()
+}
+
+/// Where the speedometer goes: the bottom right of the picture at (x, y), w x h, inset by margin.
+pub fn bottom_right(x: i32, y: i32, w: i32, h: i32, width: u32, height: u32, margin: i32) -> (i32, i32) {
+    (x + (w - width as i32 - margin).max(0), y + (h - height as i32 - margin).max(0))
+}
+
 #[cfg(windows)]
 pub use imp::start;
 
@@ -271,6 +281,9 @@ mod imp {
         let mut game: Option<HWND> = None;
         let mut looked: Option<Instant> = None;
         let mut shown: Option<(u64, (i32, i32))> = None;
+        // v0.5.4: the speedometer's own window, at the bottom right while the menu is closed.
+        let speedo = create();
+        let mut speedo_shown: Option<(String, u32, (i32, i32))> = None;
         let mut said = false;
         loop {
             pump();
@@ -318,6 +331,28 @@ mod imp {
                         unsafe { ShowWindow(hwnd, SW_HIDE) };
                     }
                 }
+            }
+            let panel = picture.and_then(|(_, _, _, h)| leonida_menu::speedo::frame(h as u32));
+            match (picture, panel, speedo) {
+                (Some((x, y, w, h)), Some(p), Some(sw)) => {
+                    let margin = (leonida_menu::theme::Theme::CURRENT.margin * p.scale).round() as i32;
+                    let at = super::bottom_right(x, y, w, h, p.width, p.height, margin);
+                    let key = (p.number.clone(), p.scale.to_bits(), at);
+                    if speedo_shown.as_ref() != Some(&key)
+                        && show(sw, &super::bgra(&p.pixels), p.width, p.height, at, 255)
+                    {
+                        if speedo_shown.is_none() {
+                            // SAFETY: our window.
+                            unsafe { ShowWindow(sw, SW_SHOWNOACTIVATE) };
+                        }
+                        speedo_shown = Some(key);
+                    }
+                }
+                (_, _, Some(sw)) if speedo_shown.take().is_some() => {
+                    // SAFETY: our window.
+                    unsafe { ShowWindow(sw, SW_HIDE) };
+                }
+                _ => {}
             }
             std::thread::sleep(Duration::from_millis(if shown.is_some() { 8 } else { 33 }));
         }
@@ -375,6 +410,13 @@ mod tests {
                 .all(|p| *p == [0, 0, 128, 128]),
             "no rows, no band"
         );
+    }
+
+    #[test]
+    fn the_speedometer_sits_at_the_bottom_right_in_bgra() {
+        assert_eq!(bottom_right(100, 50, 1920, 1080, 170, 110, 40), (100 + 1920 - 170 - 40, 50 + 1080 - 110 - 40));
+        assert_eq!(bottom_right(0, 0, 100, 100, 170, 110, 40), (0, 0));
+        assert_eq!(bgra(&[1, 2, 3, 4, 5, 6, 7, 8]), vec![3, 2, 1, 4, 7, 6, 5, 8]);
     }
 
     #[test]

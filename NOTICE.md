@@ -174,3 +174,16 @@ catalog model (`category_en`, all 24 classes), used as facts to group the Vehicl
 
 No GTA Wiki or game picture is in the repository or the release: the preview box reads pictures the player adds in
 `ghst-previews` beside the DLL (ignored by git).
+
+From v0.5.4, one more of worldsmith's methods, re-implemented in GHST's own code:
+- **My cars** (`crates/ghst-trainer/src/game_actions/kit/garage.rs`), after worldsmith's garage reader
+  (`core/src/garage.rs`, read in the fork Zyder99/worldsmith-prone-firing, commit `68bdaec`): the vehicle slots
+  `slotid_vehicle_0` to `39` in the player's inventory, the group and item layout, and the
+  `vehiclespec_<model>_base_spec_item` name. No worldsmith code is copied.
+
+## v0.5.4: Octane (MIT), Kerosene (MIT), kk-nice's PR #18
+
+See [THIRD_PARTY.md](THIRD_PARTY.md): Octane (Copyright (c) 2026 Nihtmaere) for the bank deposit and unlocks,
+Kerosene (Copyright (c) 2026 ACDevkit and the Kerosene contributors) for the fuel natives and part names, ViceHook
+for the part natives, and kk-nice's PR #18 for Teleport to waypoint with the vehicle. All re-written in Rust under
+their MIT notices (quoted in THIRD_PARTY.md).

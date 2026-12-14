@@ -148,12 +148,31 @@ Ten icon tabs (Pixel's Afterimage layout): **Player**, **Character**, **Weapons*
 
 | Page | Rows |
 |---|---|
-| Player | Heal, God mode, Infinite ammo, Infinite stamina, Fast run, four proofs, No ragdoll, Wanted level (0-6), Clear wanted level and heat (from v0.5.0, replaces Clear wanted level), Never wanted; **Character** (any of 860 peds, type to filter; from v0.4.9: Switch Jason / Lucia, Play as nearest person, Yourself, then Jason, Lucia, Mandy, Vicki); Relationship status and Criminal status (1-4, or leave them to the story). v0.4.0: Invisible, Police ignore you, Everyone ignores you, Super jump, Noclip, Freeze in place, Breathe underwater, Refill vitals and armour, Explosive bullets, One-shot kills; **Attributes** (Lucia's and Jason's Health, Stamina, Melee, Focus ranks); **Money (ONLINE/RISKY)**, on unless `money = no` (from v0.5.0: preset buttons +$10,000 to +$1,000,000, which lift the $20,000 wallet limit first when needed, and Wallet & bank status) |
-| Vehicles | **Spawn mode** (from v0.5.3: In front or Inside, for every spawn list, see below), Current vehicle: Repair & clean, **Flip upright**, Boost, Invincible vehicle, Engine, More power, **More vehicle options** (v0.4.0: fix tyres, bulletproof tyres, auto-repair, invisible, seatbelt, doors open/shut/lock/unlock, **Clean spawned cars** (on by default: spawned cars come out not stolen, owned, unlocked, tracker part removed), **Remove tracker**, **Register vehicle** (from v0.5.1: not stolen, owned, unlocked, tracker removed and the game's ownership decorators set, worldsmith by worldsmithh's way; not added to the garage list; `register:` log lines), lights, windows, jump, instant stop, power 1-50x, top speed limit, dirt, get in the nearest, explode, **NOS** (hold Left Shift; strength 1-10), **JUGGERNAUT** (strength 1-10), **Customize**: nitrous; Max all, Wheels, colours, random/stock, tint, Neon front/sides/rear, Neon colour and Light colour are dimmed, see below); then the land models under their game class (from v0.5.1): Regular (compacts, sedans, coupes), SUVs & pickups, Muscle, Sports, Exotic (super), Classics, Off-road, Vans, buses & utility, Trucks & industrial, Emergency, Military, Trailers, Trains (type to filter; models of your `ghst-trainer-vehicles.txt` the catalog lacks come first, under Your list). Motorbikes (Motorcycles, Bicycles), Boats and Aircraft are their own tabs. |
+| Player | Heal, God mode, Infinite ammo, Infinite stamina, Fast run, four proofs, No ragdoll, Wanted level (0-6), Clear wanted level and heat (from v0.5.0, replaces Clear wanted level), Never wanted; **Character** (any of 860 peds, type to filter; from v0.4.9: Switch Jason / Lucia, Play as nearest person, Yourself, then Jason, Lucia, Mandy, Vicki); Relationship status and Criminal status (1-4, or leave them to the story). v0.4.0: Invisible, Police ignore you, Everyone ignores you, Super jump, Noclip, Freeze in place, Breathe underwater, Refill vitals and armour, Explosive bullets, One-shot kills; **Attributes** (Lucia's and Jason's Health, Stamina, Melee, Focus ranks); **Money (ONLINE/RISKY)**, on unless `money = no` (from v0.5.0: preset buttons +$10,000 to +$1,000,000, which lift the $20,000 wallet limit first when needed, and Wallet & bank status; from v0.5.4: **BuckMe** +$10k / +$100k / +$1M / +$10M into the bank through the game's own deposit, see below); from v0.5.4: **Health regen** |
+| Vehicles | **Spawn mode** (from v0.5.3: In front or Inside, for every spawn list, see below), Current vehicle: Repair & clean, **Flip upright**, Boost, Invincible vehicle, Engine, More power, **More vehicle options** (v0.4.0: fix tyres, bulletproof tyres, auto-repair, invisible, seatbelt, doors open/shut/lock/unlock, **Clean spawned cars** (on by default: spawned cars come out not stolen, owned, unlocked, tracker part removed), **Remove tracker**, **Register vehicle** (from v0.5.1: not stolen, owned, unlocked, tracker removed and the game's ownership decorators set, worldsmith by worldsmithh's way; not added to the garage list; `register:` log lines), lights, windows, jump, instant stop, power 1-50x, top speed limit, dirt, get in the nearest, explode, **NOS** (hold Left Shift; strength 1-10), **JUGGERNAUT** (strength 1-10), **Customize** (from v0.5.4: nitrous; Max all performance, Engine, Transmission, Brakes, Suspension, Primary / Secondary / Third colour, Window tint, Neon kit, Wheel style, Rims (475, type to filter), Random custom; Stock, Neon front/sides/rear, Light colour, Livery, Body parts, Plates, Horn and Siren dimmed, see below), **My cars** (v0.5.4: list, spawn all around you, clear), **Fuel & gauges** (v0.5.4: refuel, infinite fuel, speedometer), **Unlocks** (v0.5.4: unlock race-locked items, keep unlocked); then the land models under their game class (from v0.5.1): Regular (compacts, sedans, coupes), SUVs & pickups, Muscle, Sports, Exotic (super), Classics, Off-road, Vans, buses & utility, Trucks & industrial, Emergency, Military, Trailers, Trains (type to filter; models of your `ghst-trainer-vehicles.txt` the catalog lacks come first, under Your list). Motorbikes (Motorcycles, Bicycles), Boats and Aircraft are their own tabs. |
 | Weapons | **Give as pickups** toggle (kept in `ghst-trainer.ini`), Give loadout, v0.4.0's four cheat weapon sets (basic, gunslinger, heavy, stealth), then 57 weapons by group (type to filter) |
-| Teleport | Teleport to waypoint, save / load / forward 10 m; v0.4.0: forward 50 m, up / down 10 m, into the nearest vehicle, to / bring the other protagonist, two more save slots |
+| Teleport | Teleport to waypoint (from v0.5.4 your vehicle comes along, see below), **Undo teleport** (v0.5.4), save / load / forward 10 m; v0.4.0: forward 50 m, up / down 10 m, into the nearest vehicle, to / bring the other protagonist, two more save slots |
 | World | **Traffic and people** (v0.4.6: Game's own, Off (cleared), Low, Medium, High), Morning / Noon / Evening / Night, Freeze time, Weather (15 types, plus Extra sunny, Foggy, Smog and Windy where the game's table has them; Natural, Freeze), Slow motion, Time of day, Inspect, Clear area (ambient traffic and people within 60 m), Skip mission, Skip checkpoint on fail, Skip cutscene, **Allow mission script patches** (the same switch as in Settings), Spawn companion, Spawn prop, What am I looking at; v0.4.0: Sunrise, Traffic and People density, No NPCs, No random cops / trains / boats, People flee, Gravity, Rain, Wind, Clear screen effects, Stop camera shake, Next radio track, **Info** (position, speed, health, wanted level, updates per second in the footer) |
 | Settings | Menu size, Menu side (top right by default), Panel opacity (90% default, 80-100%), Motion, **Allow mission script patches** (off by default), **Previews** (on by default: the picture box, see below), **Ghost preview** (from v0.5.3, on by default, see below), Star badges (the legend), About |
+
+**v0.5.4 (all orange: new, not tried in the game yet; back up your save before BuckMe, Unlocks or My cars).**
+- **BuckMe** (Money page): +$10k, +$100k, +$1M or +$10M goes into the bank through the game's own deposit
+  transaction (reason 0xBC9403C8, Octane's and Kerosene's way, MIT). GHST never writes the balance; it reads it back
+  for up to 3 s to confirm the deposit. It runs only when the bytes at each of Octane's 1.0.2.1 addresses match
+  (`bank:` lines in the log) and is off with `money = no`.
+- **Customize** fits parts with the game's add / remove part natives (ViceHook's method; part ids from ViceHook, names
+  from Kerosene). The game refuses a part that isn't in the car's kit, so some choices do nothing on some cars.
+- **Unlocks**: the game's unlock table opened for vehicle parts, weapons and four paid award lists (Octane's method;
+  clothes left alone), once, or every 10 s with Keep unlocked. Octane tested it on a simulator only (`unlock:` lines).
+- **My cars**: List my cars (read only), Spawn all my cars around me (up to 40 in a ring, three at a time, each
+  linked to its garage record; where the link is refused the car stays as the same model, and the notice says how
+  many) and Clear my spawned cars (only those, never the one you're in). Garage read with worldsmith by
+  worldsmithh's method (`garage:` lines).
+- **Fuel & gauges**: Refuel, Infinite fuel, Speedometer (bottom right, menu closed, in a vehicle). **Health regen**
+  (Player): a twentieth of your most health back about every half second. **Undo teleport** (Teleport).
+- **Teleport to waypoint** brings the vehicle you drive (adapted from kk-nice's PR #18): boats onto water near the
+  waypoint, land vehicles onto the ground. It refuses when the vehicle is more than 30 m away, you're not the
+  driver, its model can't be read, or it is an aircraft or a train.
 
 **Spawn mode (v0.5.3).** The first row of the Vehicles tab, kept in `ghst-trainer.ini` (`spawn_mode = front|inside`),
 for every spawn list. **In front** (default) leaves the vehicle beside you as before. **Inside** puts you in the
@@ -296,14 +315,16 @@ same states (wanted level, invincibility, vehicle states) every frame, so they f
   would crash the game. It changes your save. Every check, including the bytes at each address, is in the log
   (`money gate:` lines).
 - **Set cash past $20,000 (RISKY)** was removed from the Money page in v0.5.0, with its direct write of the cash item (the preset buttons go past $20,000 by lifting the wallet limit first).
-- Customize: this game's native table has no vehicle colour, mod, tint or wheel natives, so Max all, Wheels,
-  Primary/Secondary colour, Random custom, Stock and Window tint are **dimmed** ("Not in this game"). Nitrous
-  (gta6master's part hash and fill native) is a native of lower confidence; test it.
-  **Neon front, Neon sides, Neon rear and Neon colour** (v0.4.5) are dimmed too: the table has no native that turns a
-  neon zone on or sets its colour (only `SUPPRESS_NEONS_ON_VEHICLE`, which hides neons), and no trainer we may read
-  has one. v0.4.2's single Neon row called that native, which cannot turn a neon on. Its "Light colour" row set the
-  **headlight** colour through `_SET_LIGHTS_COLOR_FOR_ENTITY` (the NativeDB only guesses it), and the game crashed
-  after its fifth use (log, 1692.9 s), so it is dimmed and calls nothing until a native is verified.
+- Customize (v0.5.4) uses the game's add / remove part natives (ViceHook's method). Still **dimmed**, each with its
+  reason in the help: **Stock** (the remove native ignores the parts a paint or neon kit stands for), **Neon front,
+  sides and rear** (the game's neon is one kit for every zone: use Neon kit), **Light colour** (v0.4.2 set the headlight
+  colour through `_SET_LIGHTS_COLOR_FOR_ENTITY`, which the NativeDB only guesses, and the game crashed after its fifth
+  use; the headlight tint part ids aren't known, so there is no safe way yet), **Livery, Body parts, Plates, Horn**
+  (their parts need the game's internal part routine, which GHST doesn't call blind) and **Siren** (four parts the add
+  native refuses outside a police car's kit). Nitrous (gta6master's part hash and fill native) is a native of lower
+  confidence; test it.
+- BuckMe (v0.5.4) and Unlocks (v0.5.4) change your save through the game's own routines at fixed 1.0.2.1 addresses,
+  checked by their bytes first; back up your save before using them.
 - **Traffic and people** (v0.4.6) sets both densities every update (Low 25%, Medium 50%, High 150%; the two sliders
   below it are used only on "Game's own", and only while No NPCs is off). **Off (cleared)** sets both to 0 and once
   calls `CLEAR_AREA` within 50 m with flag `0x0B5C0583` (fro-trainer saw that flag remove vehicles in game; ViceMenu's

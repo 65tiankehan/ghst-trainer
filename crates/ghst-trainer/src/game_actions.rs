@@ -61,6 +61,7 @@ mod ghost;
 mod god;
 mod ground;
 mod heat;
+mod kit;
 mod more;
 mod nat;
 mod risky;
@@ -133,6 +134,8 @@ pub enum Request {
     HeatClear,
     /// Player > Money > Wallet & bank status: the cash, stash, bank and total balances read ([`risky`]).
     MoneyStatus,
+    /// A v0.5.4 row ([kit]): BuckMe, a car part, unlocks, my cars, fuel or undo teleport.
+    Kit(kit::K),
     /// Teleport > Teleport vehicle to waypoint: the driven land vehicle to the road node nearest the waypoint ([`tpveh`]).
     TeleportVehicle,
 }
@@ -902,6 +905,7 @@ impl Game {
             Request::Character(what) => unsafe { self.swap(what, frame) },
             Request::Port(extra, value) => unsafe { self.do_extra(extra, value, frame) },
             Request::More(m, value) => unsafe { self.more(m, value) },
+            Request::Kit(k) => unsafe { self.kit(k, frame) },
             Request::Heal => unsafe { self.heal(frame) },
             Request::Money(amount) => unsafe { self.start_money(amount, frame) },
             // SAFETY: forwarded from this function's contract.
@@ -1065,6 +1069,10 @@ impl Game {
             .drain(..)
             .collect();
         for request in asked {
+            if kit::is_teleport(&request) {
+                // SAFETY: forwarded from this function's contract.
+                unsafe { self.note_back() };
+            }
             // SAFETY: forwarded from this function's contract.
             match unsafe { self.perform(&request, frame) } {
                 Ok(line) => {
@@ -1086,6 +1094,7 @@ impl Game {
                             | Request::Money(_)
                             | Request::MoneyStatus
                             | Request::TeleportVehicle
+                            | Request::Kit(_)
                     ) || viper::is_waypoint(&request)
                     {
                         knobs::notify(why, true);
@@ -1120,6 +1129,10 @@ impl Game {
         }
         // SAFETY: forwarded from this function's contract.
         unsafe { self.keep_more(frame) };
+        if kit::busy(frame) {
+            // SAFETY: forwarded from this function's contract.
+            unsafe { self.keep_kit(frame) };
+        }
         // SAFETY: forwarded from this function's contract.
         if risky::busy() {
             // SAFETY: forwarded from this function's contract.
@@ -1194,6 +1207,7 @@ fn work_waits(frame: u64) -> bool {
         || (GOD.load(Ordering::Relaxed) && frame >= GOD_AT.load(Ordering::Relaxed) + GOD_EVERY)
         || (WORLD_ON.load(Ordering::Relaxed) && frame >= WORLD_AT.load(Ordering::Relaxed) + WORLD_EVERY)
         || more::every_frame()
+        || kit::busy(frame)
         || risky::busy()
         || SPAWN_HELD.lock().is_ok_and(|h| h.is_some())
         || viper::keep_due(frame)
@@ -1347,6 +1361,7 @@ fn ours(id: &str) -> bool {
         || more::feat(id).is_some()
         || more::no_native(id)
         || risky::ours(id)
+        || kit::feat(id).is_some()
         || TIMES.iter().any(|(row, _, _)| *row == id)
         || matches!(
             id,
@@ -1405,6 +1420,9 @@ fn available(id: &str) -> Option<Result<(), String>> {
     if risky::ours(id) {
         return Some(game.ready(&[], false).and_then(|()| risky::missing(game)));
     }
+    if let Some(row) = kit::feat(id) {
+        return Some(game.ready(&[], false).and_then(|()| kit::missing(game, row)));
+    }
     Some(match id {
         "player.heal" => game.heal_ready(),
         "world.inspect" => game.ready(&[], false),
@@ -1454,6 +1472,9 @@ fn value(id: &str) -> Option<Value> {
     }
     if let Some(m) = more::feat(id) {
         return Some(more::value(m));
+    }
+    if let Some(row) = kit::feat(id) {
+        return Some(kit::value(row));
     }
     let game = GAME.get()?;
     Some(match id {
@@ -1526,6 +1547,14 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
                 _ => "",
             };
             Some(format!("Asked the game: {id}{state}."))
+        }));
+    }
+    if let Some(row) = kit::feat(id) {
+        return Some(kit::ask(row, value).map(|(k, line)| {
+            if let Some(k) = k {
+                ask(Request::Kit(k));
+            }
+            Some(line)
         }));
     }
     if risky::ours(id) {

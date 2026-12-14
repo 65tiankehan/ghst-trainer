@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.5.4
+
+Every new row has the orange star (new, test it in the game). Nothing here was tried in the game before release; back
+up your save before using BuckMe, Unlocks or My cars. No hotkeys were added: every feature is a menu row.
+
+- **BuckMe bank** (new). Money page > BuckMe: **+$10k**, **+$100k**, **+$1M**, **+$10M**, one press each. The money
+  goes in through the game's own bank deposit transaction (reason 0xBC9403C8), the way Octane's payBank and Kerosene
+  do it (both MIT, re-written in Rust): the inventory's transaction is opened, the deposit entry added and committed,
+  and the balance is read back for up to 3 s to confirm it rose. GHST never writes the balance. It runs only when the
+  bytes at each of Octane's addresses for build 1.0.2.1 are found, and only while the Money page is allowed
+  (`money = no` turns it off). `bank:` log lines.
+- **Full car customization** (changed). Vehicles > More vehicle options > Customize now fits parts through the
+  game's add / remove part natives (ViceHook's method, part ids from ViceHook, names from Kerosene, both MIT):
+  Max all performance, Engine, Transmission, Brakes, Suspension, Primary, Secondary and Third colour, Window tint,
+  Neon kit (one colour, every zone), Wheel style, a searchable **Rims** page (475 by shop name) and Random custom.
+  Still dimmed, each with its reason in the help: Stock (the remove native ignores the parts a paint or neon kit
+  stands for), Neon front / sides / rear (the game's neon is one kit for every zone), Light colour (v0.4.2's crash;
+  the headlight tint part ids aren't known), Livery, Body parts, Plates and Horn (their parts need the game's internal
+  part routine, which GHST doesn't call blind) and Siren (four parts the add native refuses outside a police kit).
+- **Unlocks** (new). Vehicles > More vehicle options > Unlocks: **Unlock race-locked items** (one press) and **Keep
+  unlocked** (re-applies every 10 s). The game's unlock table is set to open for the catalog's vehicle parts and
+  weapons and for four paid award lists, Octane's method (unlocks.cpp, MIT, re-written), limited per frame; clothes
+  are left alone. It runs only when Octane's unlock routine bytes are found. Octane tested this on a simulator only.
+  `unlock:` log lines.
+- **My cars** (new). Vehicles > More vehicle options > My cars: **List my cars** (read only: the garage's cars by
+  model, in the log and a notice), **Spawn all my cars around me** (up to 40, in a ring around you, three models at a
+  time, models loaded in the background, each car made directly like the ghost preview and then linked to its garage
+  record) and **Clear my spawned cars** (only the cars it spawned, never the one you're in). The garage is read with
+  worldsmith by worldsmithh's method (GPL-3.0-or-later, method only, re-implemented). If a car can't be linked to its
+  record, it stays as the same model in the ring, and the notice and log say how many. `garage:` log lines.
+- **Fuel & gauges** (new): **Refuel**, **Infinite fuel** (the game's minimum fuel level kept at full, Kerosene's
+  native) and **Speedometer**: a small panel at the bottom right in the menu's look (speed in mph), shown only while
+  the menu is closed and you're in a vehicle.
+- **Health regen** (new, Player): while on, your health climbs back by a twentieth of its maximum every half second,
+  never while dead.
+- **Undo teleport** (new, Teleport): goes back to where you were before the last teleport (each teleport row records
+  it).
+- **Teleport to waypoint** (changed; adapted from PR #18 by kk-nice): when you drive, your vehicle comes with you,
+  found by its handle when its pointer can't be read; boats are put on water near the waypoint; land vehicles on the
+  ground. It refuses, with a notice, when the vehicle is more than 30 m from you, you're not the driver, its model
+  can't be read, or it is an aircraft or a train. kk-nice's aircraft branch is left out.
+
 ## v0.5.3
 
 - **No more action hotkeys** (changed). F5 (spawn vehicle), F6 (give weapons), Shift+F5 (clear wanted), Shift+F6
