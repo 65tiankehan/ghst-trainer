@@ -608,6 +608,18 @@ impl N {
         hash: 0x9C81_75D8_D69C_4A3E,
         slots: 2,
     };
+    /// natives-1794606036.json (corroborated, entity, bool, bool)
+    pub const CLEAR_PED_TASKS_IMMEDIATELY: N = N {
+        name: "CLEAR_PED_TASKS_IMMEDIATELY",
+        hash: 0x834C_DF67_555C_B075,
+        slots: 4,
+    };
+    /// natives-1794606036.json (corroborated, entity)
+    pub const GET_ENTITY_CAN_BE_DAMAGED: N = N {
+        name: "GET_ENTITY_CAN_BE_DAMAGED",
+        hash: 0x0D0F_FA02_8A20_618C,
+        slots: 2,
+    };
     /// Fills the nitrous: gta6master `src/trainer_features.cpp:37` `nitro_fill` (vehicle, 1.0). The NativeDB names
     /// this hash SET_NEXT_DESIRED_MOVE_STATE (natives-1794606036.json:1022, inferred-medium): the two disagree, so
     /// the row that uses it is marked to test in game.
