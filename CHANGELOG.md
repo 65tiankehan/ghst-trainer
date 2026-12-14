@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.5.7
+
+SixM (6M) multiplayer: GHST now says in the log whether SixM is loaded, logs every row that fails while it is
+loaded with a `sixm:` line and the reason, and marks the rows that likely can't work there. Nothing was tried in
+the game under SixM before this. No menu look change, no new rows, no hotkeys, and still only auto_repair is saved.
+
+- **SixM detection.** A thread looks for `sixm.dll`, `sixm_host.dll` or `sixm_game.dll` among the loaded modules
+  for the first two minutes and logs `sixm: detected (...)` or, after 20 s, `sixm: not detected` once. Loaded is not
+  the same as connected to a server; GHST cannot see that from outside SixM.
+- **Failures logged.** While SixM is loaded, a row the menu refuses is logged as `sixm: <row> failed: <reason>`,
+  and a request the title's thread could not do as `sixm: request <request> not done: <reason>`. A row that SixM
+  quietly undoes afterwards (clock, weather, wanted level) does not fail, so it is not logged; those rows carry the
+  note instead.
+- **No network control request.** The network-control natives exist in the 1.0.2.1 table but are stubs in this
+  build (the request does nothing, the check always says yes), so none is called. The log says so once when SixM
+  is detected.
+- **Rows that likely can't work in 6M** (clock, weather, rain, wind, wanted level and police, traffic and
+  pedestrians, slow motion, story money and bank, garage and register vehicle, character swap and the character
+  list, mission skips, attributes, story status) stay enabled, get the orange star and end their help with
+  "May not work in 6M." The row-by-row audit is in `plans/sixm-audit.md`.
+- SixM (traidy2222/sixm, GPL-3.0) was read for how it behaves; no code was copied.
+
 ## v0.5.6
 
 Fix for one thing: Traffic and Pedestrians set to off now keep the streets empty. The changed rows keep their orange

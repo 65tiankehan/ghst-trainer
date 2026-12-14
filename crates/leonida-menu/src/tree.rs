@@ -168,7 +168,7 @@ pub fn weapon_hash(id: &str) -> Option<u32> {
 }
 
 /// The items' texts live as long as the process: leaked once, when the pages are made.
-fn leak(text: String) -> &'static str {
+pub(crate) fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
 }
 
@@ -1086,6 +1086,8 @@ pub fn pages() -> Vec<Page> {
         tab: false,
     };
     let _ = TABS;
+    // v0.5.7: rows that likely can't work under SixM (6M) get the orange star and a note; none is disabled.
+    crate::sixm::mark(&mut pages);
     pages
 }
 
@@ -1145,6 +1147,22 @@ impl Backend for Leonida {
     }
 
     fn set(&mut self, id: Id, value: Value) -> Result<Option<String>, String> {
+        let result = self.set_row(id, value);
+        crate::sixm::note_apply(id, &result);
+        result
+    }
+
+    fn available(&self, id: Id) -> Result<(), String> {
+        if menus_own(id) {
+            Ok(())
+        } else {
+            self.game.available(id)
+        }
+    }
+}
+
+impl Leonida {
+    fn set_row(&mut self, id: Id, value: Value) -> Result<Option<String>, String> {
         match (id, value) {
             ("settings.previews", Value::Bool(on)) => {
                 knobs::PREVIEWS.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -1217,14 +1235,6 @@ impl Backend for Leonida {
             _ => {}
         }
         Ok(None)
-    }
-
-    fn available(&self, id: Id) -> Result<(), String> {
-        if menus_own(id) {
-            Ok(())
-        } else {
-            self.game.available(id)
-        }
     }
 }
 
