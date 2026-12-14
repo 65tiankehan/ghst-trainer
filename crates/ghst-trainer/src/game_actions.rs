@@ -2334,7 +2334,8 @@ mod tests {
                 || id.starts_with("menu.")
                 || id.starts_with("settings.")
                 || id.starts_with("hdr.")
-                || *id == "world.mission_patches";
+                || *id == "world.mission_patches"
+                || *id == "vehicles.spawn_mode";
             assert_eq!(ours(id), !menus, "{id}");
         }
         for id in [
