@@ -2356,10 +2356,11 @@ mod tests {
             .iter()
             .flat_map(|p| p.items.iter().map(|i| i.id))
             .collect();
-        // Every row but the menu's own and the teleports (the menu's player hook) is the game actions'.
+        // Every row but the menu's own and the teleports (the menu's player hook) is the game actions'; Undo teleport
+        // (v0.5.4) and teleport to waypoint with the vehicle are the game actions' too.
         for id in &ids {
             let menus = id.starts_with("go.")
-                || (id.starts_with("teleport.") && *id != "teleport.vehicle_waypoint")
+                || (id.starts_with("teleport.") && !matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo"))
                 || id.starts_with("menu.")
                 || id.starts_with("settings.")
                 || id.starts_with("hdr.")
@@ -2386,7 +2387,7 @@ mod tests {
         assert!(
             ids.iter()
                 .filter(|id| ours(id))
-                .all(|id| !id.starts_with("go.") && (!id.starts_with("teleport.") || *id == "teleport.vehicle_waypoint"))
+                .all(|id| !id.starts_with("go.") && (!id.starts_with("teleport.") || matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo")))
         );
         assert!(
             ids.iter()
