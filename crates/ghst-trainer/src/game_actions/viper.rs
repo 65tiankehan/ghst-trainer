@@ -877,7 +877,7 @@ pub fn report(game: &Game) -> Vec<String> {
                 };
                 format!("{id}: on ({how})")
             }
-            Some(why) => format!("{id}: DIMMED: {why}"),
+            Some(why) => format!("{id}: MAY NOT WORK (orange star, nothing called): {why}"),
         })
         .collect();
     for id in [
@@ -894,7 +894,7 @@ pub fn report(game: &Game) -> Vec<String> {
         let extra = super::viper_port::feat(id).unwrap();
         out.push(match super::viper_port::missing(game, extra) {
             None => format!("{id}: on (VIper port)"),
-            Some(why) => format!("{id}: DIMMED: {why}"),
+            Some(why) => format!("{id}: MAY NOT WORK (orange star, nothing called): {why}"),
         });
     }
     out
