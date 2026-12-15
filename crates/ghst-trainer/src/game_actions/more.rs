@@ -393,11 +393,15 @@ static LAST_REPAIR: Mutex<Option<Instant>> = Mutex::new(None);
 const REPAIR_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 /// v0.5.8: a vehicle below this much of 1000 health (body, engine or fuel tank) counts as damaged.
 const DAMAGED_BELOW: f32 = 990.0;
-/// v0.5.8: the parked-car generators around you are off (Traffic off), and when they were last switched off.
-static GENERATORS_OFF: Mutex<Option<Instant>> = Mutex::new(None);
-const GENERATORS_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
-/// v0.5.8: how far around you (each way, metres) the parked-car generators are switched off.
-const GENERATORS_REACH_M: f32 = 200.0;
+/// v0.5.9: whether Traffic / Pedestrians were off on the last update (a breadcrumb marks the update they go off).
+static TRAFFIC_WAS_OFF: AtomicBool = AtomicBool::new(false);
+static PEDS_WAS_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Whether a row is off now but was not off on the last update (and notes the state for the next one).
+fn went_off(was_off: &AtomicBool, off: bool) -> bool {
+    let was = was_off.swap(off, Ordering::Relaxed);
+    off && !was
+}
 
 /// Whether auto repair may repair now: never yet, or [REPAIR_EVERY] since the last time (then counted as done).
 fn repair_due(now: Instant) -> bool {
@@ -852,71 +856,6 @@ impl Game {
             read(N::GET_VEHICLE_ENGINE_HEALTH),
             read(N::GET_VEHICLE_PETROL_TANK_HEALTH),
         ])
-    }
-
-    /// v0.5.8: while Traffic is off, the random trains and boats are off and the parked-car generators within
-    /// [GENERATORS_REACH_M] of you are switched off every [GENERATORS_EVERY] (as you move); when Traffic is on again,
-    /// every generator, trains and boats come back (unless their own rows keep them off). Natives this build lacks
-    /// are skipped.
-    ///
-    /// # Safety
-    /// As [Game::call].
-    unsafe fn keep_spawns_down(&self, traffic_off: bool, slow: bool) {
-        // The lock is never held across a native.
-        let off = *GENERATORS_OFF.lock().unwrap_or_else(|e| e.into_inner());
-        if !traffic_off {
-            if GENERATORS_OFF
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .take()
-                .is_some()
-            {
-                // SAFETY: forwarded; no args, then one bool each.
-                unsafe {
-                    let _ = self.call(N::SET_ALL_VEHICLE_GENERATORS_ACTIVE, &[]);
-                    if !self::on(M::NoTrains) {
-                        let _ = self.call(N::SET_RANDOM_TRAINS, &[1]);
-                    }
-                    if !self::on(M::NoBoats) {
-                        let _ = self.call(N::SET_RANDOM_BOATS, &[1]);
-                    }
-                }
-                log("traffic: on again: parked-car generators, random trains and boats back");
-            }
-            return;
-        }
-        if slow {
-            // SAFETY: forwarded; one bool each.
-            unsafe {
-                let _ = self.call(N::SET_RANDOM_TRAINS, &[0]);
-                let _ = self.call(N::SET_RANDOM_BOATS, &[0]);
-            }
-        }
-        let now = Instant::now();
-        if off.is_some_and(|at| now.saturating_duration_since(at) < GENERATORS_EVERY) {
-            return;
-        }
-        // SAFETY: forwarded.
-        let Some(me) = unsafe { self.mover_h() }.ok() else {
-            return;
-        };
-        // SAFETY: forwarded.
-        let Ok(at) = (unsafe { self.coords_of(me) }) else {
-            return;
-        };
-        let r = GENERATORS_REACH_M;
-        let (lo, hi) = (
-            v3([at[0] - r, at[1] - r, at[2] - r]),
-            v3([at[0] + r, at[1] + r, at[2] + r]),
-        );
-        // SAFETY: forwarded; (corner, corner, false, false).
-        let _ = unsafe {
-            self.call(
-                N::SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA,
-                &[lo[0], lo[1], hi[0], hi[1], 0, 0],
-            )
-        };
-        *GENERATORS_OFF.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
     }
 
     /// ViceMenu's repair (menu.cpp:182-190).
@@ -2001,6 +1940,14 @@ impl Game {
         let peds_off = !on(M::PedsOn);
         let traffic = density(!traffic_off, num(M::Traffic));
         let peds = density(!peds_off, num(M::Peds));
+        if went_off(&TRAFFIC_WAS_OFF, traffic_off) {
+            crate::log::breadcrumb(
+                "traffic off: first update (density natives at 0, then the sweep)",
+            );
+        }
+        if went_off(&PEDS_WAS_OFF, peds_off) {
+            crate::log::breadcrumb("peds off: first update (density natives at 0, then the sweep)");
+        }
         // SAFETY: forwarded; each takes one float.
         unsafe {
             if (traffic - 1.0).abs() > 1e-3 && missing(self, M::Traffic).is_none() {
@@ -2032,11 +1979,11 @@ impl Game {
                     );
                 }
             }
-            // v0.5.8: fewer cars made in the first place, so the sweep has less to remove (Kerosene's Density None
-            // switches the random trains and boats off too, MIT). Parked-car generators around you are off while
-            // Traffic is; all of them, trains and boats come back when it is on again.
-            self.keep_spawns_down(traffic_off, slow);
+            // v0.5.9: v0.5.8 also switched the random trains, boats and parked-car generators off here while Traffic
+            // was off. The game crashed on the first update after Traffic went off, after the density natives above
+            // (unchanged since v0.5.6) and before the sweep's first step, so that part is gone.
             if (traffic_off || peds_off) && population::take_sweep_slot(Instant::now()) {
+                crate::log::breadcrumb("sweep: due (Traffic or Pedestrians off)");
                 match self.sweep_population(traffic_off, peds_off) {
                     Ok(swept) => {
                         for line in population::note_sweep(swept, Instant::now()) {
@@ -2227,6 +2174,16 @@ mod tests {
         ask(M::Traffic, Value::Index(0)).unwrap();
         assert_eq!(value(M::Traffic), Value::Index(0), "Low is a real 0");
         ask(M::Traffic, Value::Index(1)).unwrap();
+    }
+
+    #[test]
+    fn a_row_going_off_is_noted_once_until_it_is_on_again() {
+        // v0.5.9: the breadcrumb for the update Traffic / Pedestrians go off
+        let was = AtomicBool::new(false);
+        assert!(went_off(&was, true));
+        assert!(!went_off(&was, true), "still off: not again");
+        assert!(!went_off(&was, false));
+        assert!(went_off(&was, true), "off again after on");
     }
 
     #[test]

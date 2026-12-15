@@ -759,19 +759,6 @@ impl N {
         hash: 0x40A6_3F48_1195_29C5,
         slots: 2,
     };
-    /// natives-1794606036.json:894 (corroborated, vector3, vector3, bool, bool): v0.5.8, parked-car generators off
-    /// around you while Traffic is off.
-    pub const SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA: N = N {
-        name: "SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA",
-        hash: 0x62AF_3F33_444E_CB04,
-        slots: 6,
-    };
-    /// natives-1794606036.json:893 (corroborated, no args): v0.5.8, the generators back on when Traffic is.
-    pub const SET_ALL_VEHICLE_GENERATORS_ACTIVE: N = N {
-        name: "SET_ALL_VEHICLE_GENERATORS_ACTIVE",
-        hash: 0x775F_D3DB_C2A6_9191,
-        slots: 0,
-    };
     /// natives-1794606036.json:418 (corroborated, entity): v0.5.8, auto repair repairs only a damaged vehicle.
     pub const GET_VEHICLE_BODY_HEALTH: N = N {
         name: "GET_VEHICLE_BODY_HEALTH",

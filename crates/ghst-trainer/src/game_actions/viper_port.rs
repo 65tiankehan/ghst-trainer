@@ -798,6 +798,7 @@ impl Game {
                 ));
             }
         }
+        crate::log::breadcrumb("sweep: start (your ped, position and vehicle)");
         let player = self.local_ped()?;
         let center = self
             .position_of(player)
@@ -841,11 +842,17 @@ impl Game {
         };
         let exists = |h: [u64; 2]| h != [0, 0] && yes(N::DOES_ENTITY_EXIST, h);
         // Kerosene's deleteEntity: the script's own first, then the delete (which clears the reference it is given).
+        // v0.5.9: a breadcrumb before each of the two natives, so a crash names the step.
         let remove = |h: [u64; 2], delete: N| {
             let mut r = h;
             // SAFETY: forwarded; (entity, true, true), then the address of the 16-byte reference.
             unsafe {
+                crate::log::breadcrumb(&format!(
+                    "sweep: SET_ENTITY_AS_MISSION_ENTITY before {}",
+                    delete.name
+                ));
                 let _ = self.call(N::SET_ENTITY_AS_MISSION_ENTITY, &[h[0], h[1], 1, 1]);
+                crate::log::breadcrumb(&format!("sweep: {}", delete.name));
                 let _ = self.call(delete, &[r.as_mut_ptr() as u64]);
             }
             !exists(h)
@@ -913,6 +920,9 @@ impl Game {
                 out.out_of_time = true;
                 break;
             }
+            crate::log::breadcrumb(
+                "sweep: a person on foot: can it be deleted, does it exist, is it a player, is it in a vehicle",
+            );
             if !unsafe { deletable(p, 0, 0, 0, 0, 0, 0) } {
                 continue;
             }
@@ -943,6 +953,9 @@ impl Game {
                 out.out_of_time = true;
                 break;
             }
+            crate::log::breadcrumb(
+                "sweep: a vehicle: does it exist, is it attached, who is in its seats (GET_PED_IN_VEHICLE_SEAT)",
+            );
             let Ok(h) = self.script_ref(v) else {
                 continue;
             };
