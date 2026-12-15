@@ -883,7 +883,7 @@ pub fn pages() -> Vec<Page> {
         toggle(
             "more.veh_autorepair",
             "Auto repair",
-            "On every time the game starts (turn it off here and it stays off, kept as auto_repair in ghst-trainer.ini). Keeps the vehicle you're in fixed and unbreakable: repaired twice a second, invincible, tyres that can't burst. Your own god mode is separate and starts off.",
+            "On every time the game starts (turn it off here and it stays off, kept as auto_repair in ghst-trainer.ini). Keeps the vehicle you're in fixed and unbreakable: repaired whenever it is damaged (at most once a second), invincible, tyres that can't burst. Your own god mode is separate and starts off.",
         )
         .new_ok()
         .new_test(),
@@ -1658,7 +1658,8 @@ mod tests {
         let v = m.view(&b);
         assert_eq!(v.caption, "Player");
         assert_eq!(v.tab, PLAYER);
-        assert!(!v.rows[0].enabled);
+        // v0.5.8: never greyed out; while the game is still loading, no star either
+        assert!(v.rows[0].enabled && v.rows[0].badge == pages()[0].items[0].badge);
         assert!(v.footer_warns && v.footer.contains("ghst-trainer.log"));
         m.handle(Input::Select, &mut b);
         assert!(m.view(&b).footer.starts_with("Not available"));

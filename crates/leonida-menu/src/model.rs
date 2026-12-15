@@ -173,6 +173,32 @@ pub trait Backend {
     fn available(&self, id: Id) -> Result<(), String>;
 }
 
+/// The start of the note on a row that may not work in this run.
+pub const MAY_NOT_WORK: &str = "May not work here: ";
+
+/// Whether a reason is the game still loading (the menu opened before the game's code was set up): no star then.
+fn still_loading(why: &str) -> bool {
+    why.starts_with("Not yet") || why.starts_with("Not available")
+}
+
+/// v0.5.8, the owner's rule: no row is greyed out. A row that cannot work in this run (why is Some) gets an orange
+/// star, unless the game is only still loading.
+pub fn unsure_badge(badge: Badge, why: Option<&str>) -> Badge {
+    match why {
+        Some(w) if !still_loading(w) => badge.with(Badge::TEST),
+        _ => badge,
+    }
+}
+
+/// The footer note of a row that may not work: the reason, after [MAY_NOT_WORK] unless the game is still loading.
+pub fn unsure_note(why: &str) -> String {
+    if still_loading(why) {
+        why.to_owned()
+    } else {
+        format!("{MAY_NOT_WORK}{why}")
+    }
+}
+
 /// What the player asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Input {
@@ -882,7 +908,10 @@ impl Menu {
     fn apply(&mut self, item: &Item, value: Value, backend: &mut dyn Backend) {
         let now = std::time::Instant::now();
         if let Err(why) = backend.available(item.id) {
-            self.message = Some((why, FooterKind::Warn, now));
+            // v0.5.8: the row is not greyed out, but what it needs is not there: nothing is called, the footer
+            // and the log say why.
+            crate::knobs::log(&format!("menu: {}: pressed, not run: {why}", item.id));
+            self.message = Some((unsure_note(&why), FooterKind::Warn, now));
             return;
         }
         self.message = match backend.set(item.id, value) {
@@ -936,12 +965,16 @@ impl Menu {
         let rows = listed[c.scroll.min(end)..end]
             .iter()
             .map(|item| {
-                let enabled = item.header || backend.available(item.id).is_ok();
+                // v0.5.8: no row is greyed out. One that cannot work in this run keeps its place, enabled, with an
+                // orange star and a may-not-work note (see [unsure_badge]).
+                let why = (!item.header)
+                    .then(|| backend.available(item.id).err())
+                    .flatten();
                 let chip = chip_for(item, backend);
                 Row {
                     label: item.label.to_owned(),
                     right: right(item, backend.value(item.id)),
-                    enabled,
+                    enabled: true,
                     group_header: item.header,
                     chip,
                     match_ranges: if query.is_empty() {
@@ -949,7 +982,7 @@ impl Menu {
                     } else {
                         match_ranges(item.label, query)
                     },
-                    badge: item.badge,
+                    badge: unsure_badge(item.badge, why.as_deref()),
                 }
             })
             .collect();
@@ -980,7 +1013,7 @@ impl Menu {
                     footer_kind = FooterKind::Help;
                 }
                 Err(why) => {
-                    footer = why;
+                    footer = unsure_note(&why);
                     footer_kind = FooterKind::Warn;
                 }
             },
@@ -1412,9 +1445,13 @@ mod tests {
         assert_eq!(m.view(&b).footer, "done");
         m.handle(Input::Down, &mut b);
         let v = m.view(&b);
-        // Not available: dimmed, and the footer says why.
-        assert!(!v.rows[v.highlight].enabled);
-        assert_eq!((v.footer.as_str(), v.footer_warns), ("not yet", true));
+        // Not available: v0.5.8, not dimmed; an orange star, and the footer says it may not work and why.
+        assert!(v.rows[v.highlight].enabled);
+        assert!(v.rows[v.highlight].badge.has(Badge::TEST));
+        assert_eq!(
+            (v.footer.as_str(), v.footer_warns),
+            ("May not work here: not yet", true)
+        );
         m.handle(Input::Select, &mut b);
         assert_eq!(b.done.len(), 1, "an unavailable item is not run");
     }

@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.5.8
+
+Fix for the freeze while drifting with Traffic off, Pedestrians off and Auto repair on (solo, not 6M). Nothing here
+was tried in the game before release; the changed rows keep their orange star. No new rows, no hotkeys, and still
+only auto_repair is saved.
+
+- **Traffic / Pedestrians off no longer delete cars and people the unsafe way** (fixed, likely cause of the freeze).
+  The log of the frozen session ended in the middle of the sweeps (up to 87 cars and 200 people removed every 5 s
+  while driving fast), with nothing else running. Causes found in the code: v0.5.6 removed them with the game's
+  raw delete functions (the ones the one-shot Clear area uses) every 400 ms, right up to your bumper; and under the
+  LARP loader a ped's vehicle does not read, so a driver sitting in a moving car counted as a ped on foot and was
+  deleted out from under the car. Now:
+  - removal goes through the game's script delete natives (made the script's own first, then deleted, then checked
+    gone), as Kerosene's sweep does (MIT, see THIRD_PARTY.md); a vehicle's people are removed before the vehicle,
+    and a vehicle is never deleted with someone still in it;
+  - a ped in or getting into a vehicle is never removed on its own, and a towed or attached vehicle stays;
+  - nothing within 15 m of you is touched, so what you are hitting or about to hit stays;
+  - nothing is removed until it has been around for 1.5 s (cars and people still being made are left alone);
+  - one sweep a second (was 400 ms), at most 6 cars and 10 people a time (was 24 and 40), and a sweep stops after
+    3 ms of the frame and leaves the rest for the next.
+- **Fewer cars made in the first place** (new). While Traffic is off, the random trains and boats are off and the
+  parked-car generators within 200 m of you are switched off every 2 s; turning Traffic back on brings all of them
+  back (trains and boats stay off if their own rows say so). The game's population-budget and garbage-truck switches
+  are not in this build's native table, so they are not used.
+- **Auto repair repairs only a damaged vehicle** (changed). It used to fully fix the car every half second, drifting
+  or not; now it reads the body, engine and fuel-tank health and repairs only when one is below 990 of 1000, at most
+  once a second. The car is still kept invincible with tyres that can't burst, as before.
+- **Crash breadcrumbs** (new). Before each risky step (a sweep's pool read, each batch of deletes, a repair) GHST
+  writes the step to ghst-trainer-trace.txt beside the log, so if the game freezes or crashes its last line names
+  what was running. The next start copies those steps into ghst-trainer.log as crash-trace: lines, and while
+  playing a crash-trace: line also goes into the log at most every 5 s.
+- **Nothing is greyed out any more** (changed). A row that cannot work in this game build (for example Skip cutscene,
+  whose lock function is not in this build) stays enabled with an orange star, and its note says "May not work
+  here:" and why. Pressing it calls nothing, shows the reason and logs a menu: line. While the game is still loading,
+  rows show the loading reason without a star.
+
 ## v0.5.7
 
 SixM (6M) multiplayer: GHST now says in the log whether SixM is loaded, logs every row that fails while it is

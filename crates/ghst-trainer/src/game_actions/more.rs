@@ -360,7 +360,7 @@ pub fn natives(m: M) -> Vec<N> {
 pub fn missing_of(game: &Game, list: &[N]) -> Option<String> {
     list.iter()
         .find(|n| game.natives.find(n.hash).is_none())
-        .map(|n| format!("Not in this executable: the game's native {} was not found (its row stays dimmed; see ghst-trainer.log).", n.name))
+        .map(|n| format!("Not in this executable: the game's native {} was not found (the row may not work: pressing it calls nothing; see ghst-trainer.log).", n.name))
 }
 
 pub fn missing(game: &Game, m: M) -> Option<String> {
@@ -388,6 +388,33 @@ static JUGGER_ERRS: AtomicU32 = AtomicU32::new(0);
 /// How many failed traffic / pedestrian sweeps the log shows in one run (a sweep runs a few times a second).
 const SWEEP_ERR_LOG_MAX: u32 = 5;
 static SWEEP_ERRS: AtomicU32 = AtomicU32::new(0);
+/// v0.5.8: when auto repair last repaired (it repairs at most every [REPAIR_EVERY]).
+static LAST_REPAIR: Mutex<Option<Instant>> = Mutex::new(None);
+const REPAIR_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+/// v0.5.8: a vehicle below this much of 1000 health (body, engine or fuel tank) counts as damaged.
+const DAMAGED_BELOW: f32 = 990.0;
+/// v0.5.8: the parked-car generators around you are off (Traffic off), and when they were last switched off.
+static GENERATORS_OFF: Mutex<Option<Instant>> = Mutex::new(None);
+const GENERATORS_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+/// v0.5.8: how far around you (each way, metres) the parked-car generators are switched off.
+const GENERATORS_REACH_M: f32 = 200.0;
+
+/// Whether auto repair may repair now: never yet, or [REPAIR_EVERY] since the last time (then counted as done).
+fn repair_due(now: Instant) -> bool {
+    let mut last = LAST_REPAIR.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_some_and(|at| now.saturating_duration_since(at) < REPAIR_EVERY) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+/// Whether healths read as damaged: any below [DAMAGED_BELOW] or not a number; with none read, damaged (so a build
+/// without the readers still repairs, at most every [REPAIR_EVERY]).
+fn damaged(healths: &[Option<f32>]) -> bool {
+    let read: Vec<f32> = healths.iter().flatten().copied().collect();
+    read.is_empty() || read.iter().any(|h| !h.is_finite() || *h < DAMAGED_BELOW)
+}
 static JUGGER: Mutex<(f32, Vec<(H, u64)>)> = Mutex::new((0.0, Vec::new()));
 static JUMPED: AtomicBool = AtomicBool::new(false);
 /// Clean spawned cars: on until the menu turns it off.
@@ -807,6 +834,89 @@ impl Game {
         let r =
             unsafe { self.call(N::GET_CLOSEST_VEHICLE, &[s[0], s[1], f(radius), 0, 70]) }.ok()?;
         nonzero([r[0], r[1]])
+    }
+
+    /// Whether the vehicle is damaged (body, engine or fuel tank health below [DAMAGED_BELOW]).
+    ///
+    /// # Safety
+    /// As [Game::call].
+    unsafe fn vehicle_damaged(&self, v: H) -> bool {
+        let read = |n: N| {
+            // SAFETY: forwarded; each takes the vehicle and answers a float.
+            unsafe { self.call(n, &[v[0], v[1]]) }
+                .ok()
+                .map(|r| out_f(&r))
+        };
+        damaged(&[
+            read(N::GET_VEHICLE_BODY_HEALTH),
+            read(N::GET_VEHICLE_ENGINE_HEALTH),
+            read(N::GET_VEHICLE_PETROL_TANK_HEALTH),
+        ])
+    }
+
+    /// v0.5.8: while Traffic is off, the random trains and boats are off and the parked-car generators within
+    /// [GENERATORS_REACH_M] of you are switched off every [GENERATORS_EVERY] (as you move); when Traffic is on again,
+    /// every generator, trains and boats come back (unless their own rows keep them off). Natives this build lacks
+    /// are skipped.
+    ///
+    /// # Safety
+    /// As [Game::call].
+    unsafe fn keep_spawns_down(&self, traffic_off: bool, slow: bool) {
+        // The lock is never held across a native.
+        let off = *GENERATORS_OFF.lock().unwrap_or_else(|e| e.into_inner());
+        if !traffic_off {
+            if GENERATORS_OFF
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .is_some()
+            {
+                // SAFETY: forwarded; no args, then one bool each.
+                unsafe {
+                    let _ = self.call(N::SET_ALL_VEHICLE_GENERATORS_ACTIVE, &[]);
+                    if !self::on(M::NoTrains) {
+                        let _ = self.call(N::SET_RANDOM_TRAINS, &[1]);
+                    }
+                    if !self::on(M::NoBoats) {
+                        let _ = self.call(N::SET_RANDOM_BOATS, &[1]);
+                    }
+                }
+                log("traffic: on again: parked-car generators, random trains and boats back");
+            }
+            return;
+        }
+        if slow {
+            // SAFETY: forwarded; one bool each.
+            unsafe {
+                let _ = self.call(N::SET_RANDOM_TRAINS, &[0]);
+                let _ = self.call(N::SET_RANDOM_BOATS, &[0]);
+            }
+        }
+        let now = Instant::now();
+        if off.is_some_and(|at| now.saturating_duration_since(at) < GENERATORS_EVERY) {
+            return;
+        }
+        // SAFETY: forwarded.
+        let Some(me) = unsafe { self.mover_h() }.ok() else {
+            return;
+        };
+        // SAFETY: forwarded.
+        let Ok(at) = (unsafe { self.coords_of(me) }) else {
+            return;
+        };
+        let r = GENERATORS_REACH_M;
+        let (lo, hi) = (
+            v3([at[0] - r, at[1] - r, at[2] - r]),
+            v3([at[0] + r, at[1] + r, at[2] + r]),
+        );
+        // SAFETY: forwarded; (corner, corner, false, false).
+        let _ = unsafe {
+            self.call(
+                N::SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA,
+                &[lo[0], lo[1], hi[0], hi[1], 0, 0],
+            )
+        };
+        *GENERATORS_OFF.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
     }
 
     /// ViceMenu's repair (menu.cpp:182-190).
@@ -1603,7 +1713,14 @@ impl Game {
                 }
                 M::AutoRepair if slow && on => {
                     let (_, v) = self.need_vehicle()?;
-                    self.repair_natives(v)?;
+                    // v0.5.8: repaired only when it is damaged, and at most once a second (v0.5.7 ran
+                    // SET_VEHICLE_FIXED on the car every half second, drifting or not).
+                    if self.vehicle_damaged(v) && repair_due(Instant::now()) {
+                        crate::log::breadcrumb(
+                            "auto repair: repairing the vehicle you're in (it was damaged)",
+                        );
+                        self.repair_natives(v)?;
+                    }
                     // v0.5.5: no damage at all, the vehicle's own god mode (not the player's): invincible, and
                     // tyres that can't burst. A new vehicle gets both within half a second of sitting in it.
                     self.call(N::SET_ENTITY_INVINCIBLE, &[v[0], v[1], 1])?;
@@ -1915,10 +2032,14 @@ impl Game {
                     );
                 }
             }
+            // v0.5.8: fewer cars made in the first place, so the sweep has less to remove (Kerosene's Density None
+            // switches the random trains and boats off too, MIT). Parked-car generators around you are off while
+            // Traffic is; all of them, trains and boats come back when it is on again.
+            self.keep_spawns_down(traffic_off, slow);
             if (traffic_off || peds_off) && population::take_sweep_slot(Instant::now()) {
                 match self.sweep_population(traffic_off, peds_off) {
-                    Ok((vehicles, people)) => {
-                        for line in population::note_sweep(vehicles, people, Instant::now()) {
+                    Ok(swept) => {
+                        for line in population::note_sweep(swept, Instant::now()) {
                             log(&line);
                         }
                     }
@@ -1994,11 +2115,14 @@ pub fn report(game: &Game) -> Vec<String> {
                             .collect::<Vec<_>>()
                             .join(", ")
                     ),
-                    Some(why) => format!("{}: DIMMED: {why}", item.id),
+                    Some(why) => format!(
+                        "{}: MAY NOT WORK (orange star, nothing called): {why}",
+                        item.id
+                    ),
                 });
             } else if no_native(item.id) {
                 out.push(format!(
-                    "{}: DIMMED: {}",
+                    "{}: MAY NOT WORK (orange star, nothing called): {}",
                     item.id,
                     no_native_why(item.id).unwrap_or(NO_NATIVE)
                 ));
@@ -2103,6 +2227,26 @@ mod tests {
         ask(M::Traffic, Value::Index(0)).unwrap();
         assert_eq!(value(M::Traffic), Value::Index(0), "Low is a real 0");
         ask(M::Traffic, Value::Index(1)).unwrap();
+    }
+
+    #[test]
+    fn auto_repair_repairs_a_damaged_vehicle_at_most_once_a_second() {
+        // v0.5.8: a whole vehicle is left alone; any health below 990, or one that is not a number, is damaged
+        assert!(!damaged(&[Some(1000.0), Some(1000.0), Some(1000.0)]));
+        assert!(
+            !damaged(&[Some(1000.0), None, Some(995.0)]),
+            "one reader missing"
+        );
+        assert!(damaged(&[Some(1000.0), Some(400.0), Some(1000.0)]));
+        assert!(damaged(&[Some(f32::NAN), Some(1000.0), Some(1000.0)]));
+        assert!(
+            damaged(&[None, None, None]),
+            "no reader at all: repaired (rate limited)"
+        );
+        let t0 = Instant::now();
+        assert!(repair_due(t0));
+        assert!(!repair_due(t0 + std::time::Duration::from_millis(500)));
+        assert!(repair_due(t0 + REPAIR_EVERY));
     }
 
     #[test]

@@ -2151,7 +2151,7 @@ unsafe fn look(base: usize, info: &ImageInfo) -> Result<(), String> {
         let found = if game.natives.find(hash).is_some() {
             "found"
         } else {
-            "NOT found (its items stay dimmed)"
+            "NOT found (its items may not work: orange star, nothing called)"
         };
         log(&format!("game actions: native {name} {found}"));
     }

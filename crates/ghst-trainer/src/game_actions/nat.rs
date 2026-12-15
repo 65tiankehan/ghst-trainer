@@ -722,6 +722,74 @@ impl N {
         hash: 0x61DE_A2C9_752A_9062,
         slots: 3,
     };
+    /// natives-1794606036.json:963 (corroborated, entity, bool, bool): v0.5.8, the sweep makes an ambient entity
+    /// its own before deleting it (Kerosene src/game.cpp deleteEntity, MIT).
+    pub const SET_ENTITY_AS_MISSION_ENTITY: N = N {
+        name: "SET_ENTITY_AS_MISSION_ENTITY",
+        hash: 0xF7D1_A791_23E6_3D77,
+        slots: 4,
+    };
+    /// natives-1794606036.json:119 (corroborated, address of the reference): v0.5.8 sweep.
+    pub const DELETE_PED: N = N {
+        name: "DELETE_PED",
+        hash: 0x066C_9A3A_33F1_0EBF,
+        slots: 1,
+    };
+    /// natives-1794606036.json:120 (corroborated, address of the reference): v0.5.8 sweep.
+    pub const DELETE_VEHICLE: N = N {
+        name: "DELETE_VEHICLE",
+        hash: 0x73B5_8F07_1DF5_6F62,
+        slots: 1,
+    };
+    /// natives-1794606036.json:354 (corroborated, entity, int): v0.5.8, a vehicle's occupants go before it.
+    pub const GET_PED_IN_VEHICLE_SEAT: N = N {
+        name: "GET_PED_IN_VEHICLE_SEAT",
+        hash: 0x8F49_AC99_44BF_22DD,
+        slots: 3,
+    };
+    /// natives-1794606036.json:579 (corroborated, entity): v0.5.8, a player is never deleted.
+    pub const IS_PED_A_PLAYER: N = N {
+        name: "IS_PED_A_PLAYER",
+        hash: 0x7393_4974_EDAC_B3CB,
+        slots: 2,
+    };
+    /// natives-1794606036.json:515 (corroborated, entity): v0.5.8, a towed or attached vehicle is left alone.
+    pub const IS_ENTITY_ATTACHED: N = N {
+        name: "IS_ENTITY_ATTACHED",
+        hash: 0x40A6_3F48_1195_29C5,
+        slots: 2,
+    };
+    /// natives-1794606036.json:894 (corroborated, vector3, vector3, bool, bool): v0.5.8, parked-car generators off
+    /// around you while Traffic is off.
+    pub const SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA: N = N {
+        name: "SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA",
+        hash: 0x62AF_3F33_444E_CB04,
+        slots: 6,
+    };
+    /// natives-1794606036.json:893 (corroborated, no args): v0.5.8, the generators back on when Traffic is.
+    pub const SET_ALL_VEHICLE_GENERATORS_ACTIVE: N = N {
+        name: "SET_ALL_VEHICLE_GENERATORS_ACTIVE",
+        hash: 0x775F_D3DB_C2A6_9191,
+        slots: 0,
+    };
+    /// natives-1794606036.json:418 (corroborated, entity): v0.5.8, auto repair repairs only a damaged vehicle.
+    pub const GET_VEHICLE_BODY_HEALTH: N = N {
+        name: "GET_VEHICLE_BODY_HEALTH",
+        hash: 0x81CC_3E91_BDEE_C47A,
+        slots: 2,
+    };
+    /// natives-1794606036.json:422 (corroborated, entity): v0.5.8 auto repair.
+    pub const GET_VEHICLE_ENGINE_HEALTH: N = N {
+        name: "GET_VEHICLE_ENGINE_HEALTH",
+        hash: 0xBC4D_DF7E_6F24_0053,
+        slots: 2,
+    };
+    /// natives-1794606036.json:439 (corroborated, entity): v0.5.8 auto repair.
+    pub const GET_VEHICLE_PETROL_TANK_HEALTH: N = N {
+        name: "GET_VEHICLE_PETROL_TANK_HEALTH",
+        hash: 0x92AF_6741_E1A5_64CA,
+        slots: 2,
+    };
 }
 
 /// The game scripts' "tracker" literal (joaat, `names/script_hashes.tsv:5066`: 74 uses in 30 programs, next to
