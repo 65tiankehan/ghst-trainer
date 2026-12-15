@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.5.9
+
+Fix for the instant crash when Traffic is switched off (solo, Vodka). Nothing here was tried in the game before
+release; Traffic and Pedestrians keep their orange star. No new rows, no hotkeys, and still only auto_repair is saved.
+
+- **Switching Traffic off no longer crashes the game** (fixed). The log of the crashed session ends on the line that
+  says Traffic went off, and the breadcrumb file never reached the sweep's first step. Between those two points the
+  only thing new in v0.5.8 was the part that switched the random trains, boats and parked-car generators off while
+  Traffic was off; the density settings before it and the start of the sweep after it are the same code v0.5.7 ran
+  without crashing when Traffic went off. That part is removed: Traffic off is back to density 0, the ambient range
+  at 0 and the v0.5.8 sweep. The No random trains and No random boats rows are unchanged.
+- **More crash breadcrumbs** (new). ghst-trainer-trace.txt now also names the update Traffic or Pedestrians goes off,
+  when a sweep is due and starts, the checks on each car and person, and each of the two delete steps (made the
+  script's own, then deleted), so if the game still crashes, its last line names the exact step.
+
 ## v0.5.8
 
 Fix for the freeze while drifting with Traffic off, Pedestrians off and Auto repair on (solo, not 6M). Nothing here

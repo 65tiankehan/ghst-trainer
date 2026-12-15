@@ -1,3 +1,12 @@
+# v0.5.9: instant crash when Traffic is switched off (acedeeno, Dec 14 2026)
+
+- [x] Read the crash log and trace: log ends on the Traffic off line; trace never reached the sweep's first step.
+- [x] Compare with the v0.5.7 log on the same image: Traffic off, density natives and sweep start ran fine there.
+- [x] Remove the only new v0.5.8 code between those points (trains/boats/parked-car generators while Traffic is off).
+- [x] Breadcrumbs: the update Traffic/Pedestrians go off, sweep due/start, each car/person's checks, each delete step.
+- [x] Verify: cargo test, clippy (host and x86_64-pc-windows-msvc, -D warnings), CI on the PR.
+- [ ] In game (acedeeno): Traffic off no longer crashes; if it does, the trace's last line names the step.
+
 # v0.5.6: Traffic / Pedestrians off stay off (acedeeno, Dec 14 2026)
 
 Branch fix/v0.5.6-traffic (worktree /workspace/gta6-port/ghst-v056) off origin/main 9865b37 (v0.5.5). No merge, tag or
