@@ -203,3 +203,8 @@ The order of the character swap (free the target, switch, reset the new characte
 Kerosene's `switchLead` (Copyright (c) 2026 ACDevkit and the Kerosene contributors, MIT; see THIRD_PARTY.md),
 re-written in Rust in `crates/ghst-trainer/src/game_actions/character_swap.rs`. Octane (MIT) and worldsmith by
 worldsmithh were read for the same part; nothing was copied from them.
+
+## v0.5.10: Real Driver's Mod (no license, optional, installed separately)
+
+Vehicles > Driver Mod works with Real Driver's Mod (https://github.com/driftlover123/real-drivers-mod), which the
+player installs himself. No code of it is used (see THIRD_PARTY.md).

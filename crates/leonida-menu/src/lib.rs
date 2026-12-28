@@ -26,6 +26,7 @@ mod app;
 pub mod catalog;
 pub mod classes;
 pub mod config;
+pub mod driver_mod;
 pub mod font;
 #[cfg(windows)]
 pub mod gdi;

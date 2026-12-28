@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.5.10
+
+Driver Mod bridge (Real Driver's Mod) in the Vehicles category. Nothing here was tried in the game before release;
+every new row has the green and orange stars. No new hotkeys, and GHST still saves only auto_repair.
+
+- **Driver Mod** (new). Vehicles > Current vehicle gets a **Driver Mod** entry after More vehicle options. It opens a
+  page that works with Real Driver's Mod (github.com/driftlover123/real-drivers-mod), a separate mod you install
+  yourself. GHST does not include, copy or change that mod.
+  - **Driver Mod status**: shows at the right of the row whether Real Driver's Mod is loaded (its file
+    RealDriversMod.asi, loaded by ViceHook from any folder), installed but not loaded, or not installed, and whether
+    ViceHook is present.
+  - **Open Driver Mod menu**: presses the key named by `OpenMenu` in `[Controls]` of `RealDriversMod.ini` beside
+    `ViceHook.log` (Home by default). Unknown or reserved names fall back to Home, as the mod does. If it is F4, GHST's
+    own menu key, GHST does not press it and says so.
+  - **Get Driver Mod**: names the repo page.
+  - Rows for the manual gearbox, drivetrain swap, handling, tachometer, drift chase camera, and steering wheel and
+    force feedback. Real Driver's Mod's documentation names no ini key for these settings, so GHST does not write
+    them: each row says "set in Driver Mod's own menu", with the documented default and range in its help, and notes
+    that a change applies after a restart unless the mod reads its file live. Driver Mod saves its own settings.
+  - When Driver Mod is not installed, the page still opens and the rows say "Driver Mod not installed".
+
 ## v0.5.9
 
 Fix for the instant crash when Traffic is switched off (solo, Vodka). Nothing here was tried in the game before

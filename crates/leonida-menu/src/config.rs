@@ -281,6 +281,24 @@ pub(crate) fn write_setting(key: &str, value: &str) -> Result<(), String> {
     write_key(path, "trainer", key, value)
 }
 
+/// The folder ghst-trainer.ini is in (the folder the DLL was loaded from), once it is known.
+pub fn beside_dll_dir() -> Option<PathBuf> {
+    INI_PATH
+        .get()
+        .and_then(|p| p.parent())
+        .map(Path::to_path_buf)
+}
+
+/// Updates or appends `key = value` under `[section]` in any ini `path`, leaving every other line as it was.
+/// The same writer as ghst-trainer.ini's (v0.5.10: generalized for another mod's ini). A value with a line
+/// break is refused.
+pub fn write_ini_key(path: &Path, section: &str, key: &str, value: &str) -> Result<(), String> {
+    if value.contains(['\n', '\r']) || key.contains(['=', '\n', '\r']) {
+        return Err("not written: a line break or '=' in the key or value".into());
+    }
+    write_key(path, section, key, value)
+}
+
 /// Updates or appends `key = value` under `[section]` in `path`, leaving every other line as it was.
 fn write_key(path: &Path, section: &str, key: &str, value: &str) -> Result<(), String> {
     let text = match std::fs::read_to_string(path) {
@@ -449,6 +467,21 @@ mod tests {
         assert_eq!(c.panel_opacity, d.panel_opacity);
         let (c, _) = parse("[trainer]\nammo = 99\n");
         assert!(!c.ignored_menu_keys);
+    }
+
+    #[test]
+    fn write_ini_key_writes_another_file_and_refuses_line_breaks() {
+        let dir = std::env::temp_dir().join(format!("ghst-ini-other-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("Other.ini");
+        std::fs::write(&path, "[Controls]\nOpenMenu=Home\nShiftUp=E\n").unwrap();
+        write_ini_key(&path, "Controls", "OpenMenu", "F7").unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("OpenMenu = F7"));
+        assert!(text.contains("ShiftUp=E"));
+        assert!(write_ini_key(&path, "Controls", "OpenMenu", "F7\nEvil=1").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

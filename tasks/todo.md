@@ -1,3 +1,24 @@
+# v0.5.10: Driver Mod bridge (Real Driver's Mod) in the Vehicle category (acedeeno, Dec 28 2026)
+
+Branch feat/driver-mod-bridge off origin/main df7f50d (v0.5.9). PR to main; no merge, no release.
+Real Driver's Mod (github.com/driftlover123/real-drivers-mod) has no license and ships a closed binary: nothing of it
+is copied, bundled or inspected. Only its README.txt, repo README and CHANGELOG are read. acedeeno installs it himself.
+
+- [x] Read toolchain (Rust 1.98.1, x86_64-pc-windows-msvc), CI (test, clippy -D warnings, release DLL), menu tree, config write_key.
+- [x] Read RDM's README.txt for documented settings, ranges and ini key names.
+- [x] Vehicles tab: one "Driver Mod" entry (Current vehicle group) opening a Driver Mod page.
+- [x] Page: status row (RDM loaded or not, ViceHook present or not), Open Driver Mod menu (sends the OpenMenu key from
+      RealDriversMod.ini [Controls], default Home), Get Driver Mod (repo page), the six groups as rows.
+- [x] Find RealDriversMod.ini beside ViceHook.log / the mods folder. Generalize write_key for another ini file.
+- [x] Not installed: no crash, rows say "Driver Mod not installed".
+- [x] Every new row/header: green + orange stars. Nothing greyed out. No new hotkeys. No duplicates. Look unchanged.
+- [x] Unit tests: ini read, key-name parsing, path finding, write_key on another file.
+- [x] cargo test, clippy -D warnings (host + Windows target), fmt check, Windows DLL build (box or CI).
+- [x] Version 0.5.10, CHANGELOG, THIRD_PARTY/NOTICE line, README line.
+- [x] Self-review, push, open PR.
+
+---
+
 # v0.5.9: instant crash when Traffic is switched off (acedeeno, Dec 14 2026)
 
 - [x] Read the crash log and trace: log ends on the Traffic off line; trace never reached the sweep's first step.
