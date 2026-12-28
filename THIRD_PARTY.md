@@ -35,3 +35,10 @@ MIT notice (ViceHook, gta6master, Octane, Kerosene):
 > SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 > OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 > DEALINGS IN THE SOFTWARE.
+
+## v0.5.10: Real Driver's Mod (optional, installed separately)
+
+[driftlover123/real-drivers-mod](https://github.com/driftlover123/real-drivers-mod), Real Driver's Mod: no license is
+published, and it ships only a closed binary. It is an optional mod the player installs himself. GHST's Vehicles >
+Driver Mod page only looks for its loaded file and ViceHook, reads `OpenMenu` from its `RealDriversMod.ini`, and
+presses that key. No code, file or asset of it is used, copied or bundled in GHST.

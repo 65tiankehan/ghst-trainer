@@ -2369,6 +2369,7 @@ mod tests {
         // (v0.5.4) and teleport to waypoint with the vehicle are the game actions' too.
         for id in &ids {
             let menus = id.starts_with("go.")
+                || id.starts_with("drivermod.") // v0.5.10: the Driver Mod bridge, answered by the menu
                 || (id.starts_with("teleport.")
                     && !matches!(*id, "teleport.vehicle_waypoint" | "teleport.undo"))
                 || id.starts_with("menu.")

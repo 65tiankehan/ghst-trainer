@@ -1127,6 +1127,16 @@ fn chip_for(item: &Item, backend: &dyn Backend) -> Option<String> {
     {
         return Some("Current".into());
     }
+    if item.id == "drivermod.status" {
+        return Some(crate::driver_mod::status().text());
+    }
+    if item.id.starts_with("drivermod.") && !matches!(item.id, "drivermod.open" | "drivermod.get") {
+        return Some(if crate::driver_mod::status().installed() {
+            "set in Driver Mod's own menu".into()
+        } else {
+            "Driver Mod not installed".into()
+        });
+    }
     let _ = backend;
     None
 }

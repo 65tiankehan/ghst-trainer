@@ -41,7 +41,8 @@ const ATTRIBUTES: usize = 14;
 const MONEY: usize = 15;
 const VEHICLE_MORE: usize = 16;
 const RIMS_PAGE: usize = 17;
-const PAGES: usize = RIMS_PAGE + 1;
+const DRIVER_MOD_PAGE: usize = 18;
+const PAGES: usize = DRIVER_MOD_PAGE + 1;
 const TABS: usize = SETTINGS + 1;
 
 pub const SIDE_LABELS: [&str; 2] = ["Right", "Left"];
@@ -429,6 +430,154 @@ fn weapon_items() -> Vec<Item> {
     items
 }
 
+/// Vehicles > Driver Mod (v0.5.10): the bridge to Real Driver's Mod, installed separately. Its documentation names
+/// no ini key for its tuning settings, so the setting rows are buttons that say where the setting is changed.
+fn driver_mod_items() -> Vec<Item> {
+    const NOTE: &str = "Changed in Driver Mod's own menu (Home by default), which saves it in RealDriversMod.ini itself; GHST does not write it. Driver Mod's documentation does not say whether a change made outside its menu is read live, so treat it as applying after a restart. Press Enter for details. Untested, may not work.";
+    let setting = |id: Id, label: &'static str, what: &'static str| {
+        Item::new(id, label, leak(format!("{what} {NOTE}")), Kind::Action)
+            .new_ok()
+            .new_test()
+    };
+    let header = |id: Id, label: &'static str| Item::header(id, label).new_ok().new_test();
+    vec![
+        action(
+            "drivermod.status",
+            "Driver Mod status",
+            "Whether Real Driver's Mod is loaded (RealDriversMod.asi, from any folder) or installed, and whether its loader ViceHook is present. Shown at the right of the row; press Enter to check again. Untested, may not work.",
+        )
+        .new_ok()
+        .new_test(),
+        action(
+            "drivermod.open",
+            "Open Driver Mod menu",
+            "Presses the key that opens Driver Mod's menu: OpenMenu in [Controls] of RealDriversMod.ini beside ViceHook.log, Home by default. Get into a car first, then close GHST with F4 if both menus are open. Untested, may not work.",
+        )
+        .new_ok()
+        .new_test(),
+        action(
+            "drivermod.get",
+            "Get Driver Mod",
+            "Where to get Real Driver's Mod: github.com/driftlover123/real-drivers-mod. GHST does not include it; install it yourself next to ViceHook.dll in the mods folder.",
+        )
+        .new_ok()
+        .new_test(),
+        header("hdr.drivermod.gearbox", "Manual gearbox"),
+        setting(
+            "drivermod.manual",
+            "Manual / automatic",
+            "Switches between shifting yourself and automatic: X on the keyboard or a tap of D-pad Down, in the driver's seat with Driver Mod's menu closed. Q shifts down and E shifts up.",
+        ),
+        setting(
+            "drivermod.clutch_kick",
+            "Clutch kick",
+            "Default 100%, from Off to 300%: in manual, tap the clutch while on the throttle and the driven wheels jump toward the free engine speed.",
+        ),
+        setting(
+            "drivermod.manual_shifts",
+            "Manual shifts",
+            "Stock: the game performs the shift. Instant: the previous, direct response.",
+        ),
+        setting(
+            "drivermod.clutch_key",
+            "Clutch key",
+            "The keyboard clutch is not assigned by default; LB is the controller clutch. Bind it in Driver Mod's Keybindings.",
+        ),
+        header("hdr.drivermod.drivetrain", "Drivetrain swap"),
+        setting(
+            "drivermod.drivetrain",
+            "Drivetrain Layout",
+            "Stock, FWD, RWD or AWD (50/50). Needs Real Driver's Physics and four wheels. Saved for each car by model and license plate in RealDriversMod.ini.",
+        ),
+        header("hdr.drivermod.handling", "Handling"),
+        setting(
+            "drivermod.physics",
+            "Real Driver's Physics",
+            "Always On (default), Auto (only while shifting manually) or Always Off.",
+        ),
+        setting(
+            "drivermod.grip",
+            "Base Grip",
+            "Default 100%, from 40 to 150%, then Stock one step above. Lower slides earlier, higher sticks more.",
+        ),
+        setting(
+            "drivermod.steering_lock",
+            "Steering Lock",
+            "Default 100%, adds up to 120% steering range.",
+        ),
+        setting(
+            "drivermod.caster",
+            "Dynamic Caster",
+            "Default 80%: steers toward the direction of travel.",
+        ),
+        setting(
+            "drivermod.yaw",
+            "Yaw Correction",
+            "Default 25%, counters rotation (keyboard and controller).",
+        ),
+        setting(
+            "drivermod.drift_entry",
+            "Drift Entry",
+            "Default 7 degrees of slip: drift assistance blends in above it.",
+        ),
+        setting(
+            "drivermod.full_assist",
+            "Full Assist",
+            "Default 30 degrees of slip.",
+        ),
+        header("hdr.drivermod.tach", "Tachometer"),
+        setting(
+            "drivermod.hud",
+            "HUD",
+            "The tachometer (gear, RPM, speed): Auto shows it only while shifting manually (default), Always On also with automatic, Always Off hides it.",
+        ),
+        setting(
+            "drivermod.hud_unit",
+            "HUD Speed Unit",
+            "km/h or mph for the digital speed.",
+        ),
+        setting("drivermod.hud_size", "HUD Size", "Default 100%, from 50 to 150%."),
+        header("hdr.drivermod.camera", "Drift chase camera"),
+        setting(
+            "drivermod.chase_cam",
+            "Drift Chase Cam",
+            "Auto shows it only while shifting manually (default), Always On also with automatic, Always Off keeps the game's camera. It follows the direction of travel.",
+        ),
+        setting(
+            "drivermod.cam_distance",
+            "Camera Distance",
+            "Default 7.00 m, from 3 to 12 m behind the car.",
+        ),
+        setting("drivermod.cam_height", "Camera Height", "Default 2.20 m, from 0.5 to 5 m."),
+        setting(
+            "drivermod.follow_speed",
+            "Follow Speed",
+            "Default 100%, from 30 to 300%. Higher turns the view into the drift sooner.",
+        ),
+        header("hdr.drivermod.wheel", "Steering wheel and force feedback"),
+        setting(
+            "drivermod.ffb",
+            "Force Feedback",
+            "The strength: default 40%, from 0 to 200%. Start with 20%.",
+        ),
+        setting(
+            "drivermod.wheel_input",
+            "Wheel Input",
+            "On by default. Off ignores all extra devices (wheels, pedals, shifters, handbrakes).",
+        ),
+        setting(
+            "drivermod.ffb_damping",
+            "Force Damping",
+            "Default 20%, from 20 to 100%. Higher is calmer.",
+        ),
+        setting(
+            "drivermod.wheel_bindings",
+            "Wheel bindings",
+            "Steering, pedals, shifter and buttons are assigned per device in Driver Mod's own menu, under FFB Wheel Settings, Wheel Bindings: set in Driver Mod's own menu.",
+        ),
+    ]
+}
+
 fn current_vehicle_items() -> Vec<Item> {
     vec![
         Item::new(
@@ -476,6 +625,15 @@ fn current_vehicle_items() -> Vec<Item> {
             VEHICLE_MORE,
         )
         .hide_when_searching()
+        .new_test(),
+        page(
+            "go.driver_mod",
+            "Driver Mod",
+            "Real Driver's Mod, a separate mod you install yourself: whether it and ViceHook are found, a button that opens its menu, and its driving settings, which are changed in its own menu.",
+            DRIVER_MOD_PAGE,
+        )
+        .hide_when_searching()
+        .new_ok()
         .new_test(),
         Item::header("hdr.vehicle.spawn", "Spawn"),
     ]
@@ -975,6 +1133,12 @@ pub fn pages() -> Vec<Page> {
         searchable: false,
         tab: false,
     };
+    pages[DRIVER_MOD_PAGE] = Page {
+        title: "Driver Mod",
+        items: driver_mod_items(),
+        searchable: false,
+        tab: false,
+    };
     pages[RIMS_PAGE] = Page {
         title: "Rims",
         items: crate::parts_data::RIMS
@@ -1105,6 +1269,7 @@ impl Leonida {
 /// Rows the menu answers itself.
 fn menus_own(id: Id) -> bool {
     id.starts_with("go.")
+        || id.starts_with("drivermod.")
         || matches!(
             id,
             "menu.scale"
@@ -1162,6 +1327,15 @@ impl Backend for Leonida {
 }
 
 impl Leonida {
+    fn driver_mod_label(id: Id) -> Option<&'static str> {
+        pages()
+            .get(DRIVER_MOD_PAGE)?
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .map(|i| i.label)
+    }
+
     fn set_row(&mut self, id: Id, value: Value) -> Result<Option<String>, String> {
         match (id, value) {
             ("settings.previews", Value::Bool(on)) => {
@@ -1212,6 +1386,13 @@ impl Leonida {
                     "Mission script patches off: Skip mission and Skip checkpoint on fail are dimmed again.".to_owned()
                 }));
             }
+            ("drivermod.status", _) => return Ok(Some(crate::driver_mod::status_line())),
+            ("drivermod.open", _) => return crate::driver_mod::open_menu().map(Some),
+            ("drivermod.get", _) => return Ok(Some(crate::driver_mod::get_line())),
+            (id, _) if id.starts_with("drivermod.") => {
+                let label = Self::driver_mod_label(id).unwrap_or("Driver Mod setting");
+                return Ok(Some(crate::driver_mod::setting_line(label)));
+            }
             ("settings.badges", _) => {
                 return Ok(Some("Stars: green = new and checked, orange = new or changed (test it in the game), red = broken, grey = pending (waiting on something). They can combine.".into()));
             }
@@ -1241,6 +1422,7 @@ impl Leonida {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Badge;
 
     #[test]
     fn the_traffic_and_pedestrian_rows_follow_clear_area_with_orange_stars() {
@@ -1273,6 +1455,57 @@ mod tests {
             assert!(ids.contains(&id), "{id} stays");
         }
         assert_eq!(LEVEL_LABELS, ["Low", "Medium", "High"]);
+    }
+
+    #[test]
+    fn the_driver_mod_entry_and_page_have_both_stars_and_answer_without_the_game() {
+        let p = pages();
+        let entry = p[VEHICLES_PAGE]
+            .items
+            .iter()
+            .find(|i| i.id == "go.driver_mod")
+            .unwrap();
+        assert_eq!(entry.kind, Kind::Submenu(DRIVER_MOD_PAGE));
+        assert!(entry.badge.has(Badge::NEW) && entry.badge.has(Badge::TEST));
+        let items = &p[DRIVER_MOD_PAGE].items;
+        for item in items {
+            assert!(
+                item.badge.has(Badge::NEW) && item.badge.has(Badge::TEST),
+                "{} lacks both stars",
+                item.id
+            );
+            assert!(!item.badge.has(Badge::PENDING), "{} is pending", item.id);
+        }
+        for id in [
+            "drivermod.status",
+            "drivermod.open",
+            "drivermod.get",
+            "drivermod.wheel_bindings",
+        ] {
+            assert!(items.iter().any(|i| i.id == id), "{id} missing");
+        }
+        let mut menu = Leonida::new(Box::new(crate::actions::NotYet));
+        for item in items.iter().filter(|i| !i.header) {
+            assert!(menu.available(item.id).is_ok(), "{} not available", item.id);
+        }
+        // Nothing installed on the box: the rows say so and nothing crashes.
+        assert_eq!(
+            crate::driver_mod::status().text(),
+            "Driver Mod not installed, ViceHook not found"
+        );
+        let line = menu.set("drivermod.open", Value::None).unwrap_err();
+        assert!(line.starts_with("Driver Mod not installed"), "{line}");
+        let line = menu
+            .set("drivermod.grip", Value::Index(0))
+            .unwrap()
+            .unwrap();
+        assert!(line.contains("Driver Mod not installed"), "{line}");
+        assert!(
+            menu.set("drivermod.get", Value::None)
+                .unwrap()
+                .unwrap()
+                .contains(crate::driver_mod::REPO)
+        );
     }
 
     #[test]
@@ -1437,7 +1670,9 @@ mod tests {
             ]
         );
         assert_eq!(vehicles[6], "More vehicle options");
-        assert_eq!(vehicles[7], "Spawn");
+        // v0.5.10: Driver Mod follows More vehicle options; VIper's rows keep their order.
+        assert_eq!(vehicles[7], "Driver Mod");
+        assert_eq!(vehicles[8], "Spawn");
         assert_eq!(
             labels(WORLD)[..15],
             [
