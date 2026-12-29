@@ -1438,7 +1438,27 @@ fn draw_row(
         T.bone
     };
     let right_w = right_width(fonts, r, s);
-    let maxw = (f(424.0) - right_w - f(28.0)) as i32;
+    // v0.5.11: a chip is fitted to the room left after the label and its stars, and shortened with "..." if needed.
+    let chip_fit = r.chip.as_ref().map(|chip| {
+        let (right, room) = chip_place(fonts, r, ox, pw, s);
+        ChipFit {
+            text: fit_chip(fonts, chip, room, s),
+            right,
+        }
+    });
+    let maxw = match &chip_fit {
+        // The label keeps its full width: the chip gives way, not the label.
+        Some(fit) => {
+            let chip_w = if fit.text.is_empty() {
+                0.0
+            } else {
+                fonts.bold.measure(&fit.text) as f32 + f(28.0)
+            };
+            let chip_left = fit.right - chip_w;
+            (chip_left - f(10.0) - stars_width(r.badge, s) - (ox + f(28.0))) as i32
+        }
+        None => (f(424.0) - right_w - f(28.0)) as i32,
+    };
     let label = trunc(&fonts.body, &r.label, maxw);
     let tx = (ox + f(28.0)).round() as i32;
     let ty = (y + f(28.0)).round() as i32;
@@ -1479,8 +1499,10 @@ fn draw_row(
     c.text(&fonts.body, tx, ty, &label, fg, true, None, 0);
     let lw = fonts.body.measure(&label) as f32;
     star(c, r.badge, tx as f32 + lw + f(10.0), y + f(19.0), f(5.5));
-    if let Some(chip) = &r.chip {
-        draw_chip(c, fonts, ox + pw - f(28.0) - right_w, y, chip, s, stroke);
+    if let Some(fit) = &chip_fit
+        && !fit.text.is_empty()
+    {
+        draw_chip(c, fonts, fit.right, y, &fit.text, s, stroke);
     }
     draw_right(
         c,
@@ -1535,6 +1557,77 @@ fn one_star(c: &mut Canvas, col: Colour, cx: f32, cy: f32, r: f32) {
             (r * 0.45, r)
         };
         c.tri([cx, cy], at(k, r0), at(k + 1, r1), col);
+    }
+}
+
+/// Width the stars of `badge` take after the label, from the label's end to the last star's edge
+/// (the first star is centred 10 px after the label, radius 5.5, the next every 2.4 radii).
+fn stars_width(badge: crate::model::Badge, s: f32) -> f32 {
+    use crate::model::Badge;
+    let n = [Badge::NEW, Badge::TEST, Badge::BROKEN, Badge::PENDING]
+        .iter()
+        .filter(|k| badge.has(**k))
+        .count();
+    if n == 0 {
+        0.0
+    } else {
+        (10.0 + 11.0 + 13.2 * (n - 1) as f32) * s
+    }
+}
+
+/// A row's chip as drawn: its text (shortened with "..." when it does not fit) and its right edge.
+#[derive(Clone, Debug, PartialEq)]
+struct ChipFit {
+    text: String,
+    right: f32,
+}
+
+/// The width the row's own right-side control takes, without its chip. An action row (`Nothing`)
+/// keeps 16 px for the run triangle drawn on the selected row.
+fn control_width(fonts: &Fonts, r: &crate::model::Row, s: f32) -> f32 {
+    let f = |v: f32| v * s;
+    match &r.right {
+        Right::Nothing => f(16.0),
+        Right::Submenu => f(16.0),
+        Right::Toggle(_) => f(48.0),
+        Right::Slider { text, .. } => f(130.0).max(fonts.body.measure(text) as f32 + f(90.0)),
+        Right::Value(v) => fonts.body.measure(v) as f32 + f(28.0),
+        Right::Segment { .. } => f(92.0) * 2.0 + f(8.0),
+    }
+}
+
+/// Where a row's chip goes and how wide it may be: its right edge sits before the row's own
+/// right-side control, and its left edge stays after the label, its stars and a 10 px gap.
+/// Returns (right edge, widest pill).
+///
+/// v0.5.11: the chip used to be drawn at `ox + pw - 28 - right_w`, and `right_w` already included
+/// the chip, so `draw_chip` took the chip's width off a second time. A long chip then landed on the
+/// label or past the panel's left edge (Vehicles > Driver Mod).
+fn chip_place(
+    fonts: &Fonts,
+    r: &crate::model::Row,
+    ox: f32,
+    pw: f32,
+    s: f32,
+) -> (f32, f32) {
+    let f = |v: f32| v * s;
+    let right = ox + pw - f(28.0) - control_width(fonts, r, s) - f(8.0);
+    let label_end =
+        ox + f(28.0) + fonts.body.measure(&r.label) as f32 + stars_width(r.badge, s) + f(10.0);
+    let room = (right - label_end).max(0.0);
+    (right, room)
+}
+
+/// The chip text shortened with "..." so its pill is at most `room` wide.
+fn fit_chip(fonts: &Fonts, chip: &str, room: f32, s: f32) -> String {
+    let max_text = (room - 28.0 * s).floor() as i32;
+    if fonts.bold.measure(chip) <= max_text {
+        chip.to_owned()
+    } else if fonts.bold.measure("...") <= max_text {
+        trunc(&fonts.bold, chip, max_text)
+    } else {
+        // Not even "..." fits beside the label: no chip rather than one over the label.
+        String::new()
     }
 }
 
@@ -2586,6 +2679,126 @@ mod tests {
         }
         let (w2, _, _) = paint_speedo(&Fonts::new(&Dots, 2.0), "88");
         assert_eq!(w2, (SPEEDO_W * 2.0) as u32 + 4);
+    }
+
+    fn chip_row(label: &str, chip: &str, badge: crate::model::Badge) -> Row {
+        Row {
+            label: label.into(),
+            right: Right::Nothing,
+            enabled: true,
+            group_header: false,
+            chip: Some(chip.into()),
+            match_ranges: vec![],
+            badge,
+        }
+    }
+
+    /// v0.5.11: a chip is right-aligned before the row's right-side control, stays inside the panel,
+    /// and never runs into the label or its stars, however long the chip and the label are.
+    #[test]
+    fn a_long_chip_stays_right_aligned_inside_the_panel_and_clear_of_the_label() {
+        use crate::model::Badge;
+        let (ox, pw) = (1.0, 480.0);
+        let stars = Badge::NEW.with(Badge::TEST);
+        for scale in [1.0, 2.0] {
+            let fonts = Fonts::new(&Dots, scale);
+            let f = |v: f32| v * scale;
+            for (label, chip) in [
+                ("Driver Mod status", "Driver Mod not installed, ViceHook not found"),
+                ("Manual / automatic", "Driver Mod not installed"),
+                ("Drivetrain Layout", "set in Driver Mod's own menu"),
+                (
+                    "A very long row label that goes on and on across the row",
+                    "and a very long chip text that goes on too",
+                ),
+                ("Yourself", "Current"),
+            ] {
+                let r = chip_row(label, chip, stars);
+                let (right, room) = chip_place(&fonts, &r, f(ox), f(pw), scale);
+                let text = fit_chip(&fonts, chip, room, scale);
+                // Right-aligned before the run triangle's 16 px and the 8 px gap.
+                assert_eq!(right, f(ox) + f(pw) - f(28.0) - f(16.0) - f(8.0), "{chip}");
+                assert!(right <= f(ox) + f(pw), "{chip}: pill ends outside the panel");
+                if text.is_empty() {
+                    continue;
+                }
+                let w = fonts.bold.measure(&text) as f32 + f(28.0);
+                let left = right - w;
+                let label_end = f(ox) + f(28.0) + fonts.body.measure(label) as f32;
+                let stars_end = label_end + stars_width(stars, scale);
+                assert!(
+                    left >= f(ox),
+                    "{chip}: pill starts at {left}, outside the panel"
+                );
+                assert!(
+                    left >= stars_end,
+                    "{label} / {chip}: pill left {left} overlaps the label and stars ending at {stars_end}"
+                );
+            }
+            // The short Driver Mod chips are drawn whole when they fit (the dot font is wider than
+            // Segoe UI, so at scale 1 a shortened chip is allowed, but never an overlapping one).
+            for chip in ["Not installed", "Not loaded", "Detected", "Set in its menu"] {
+                let r = chip_row("Manual / automatic", chip, stars);
+                let (right, room) = chip_place(&fonts, &r, f(ox), f(pw), scale);
+                let text = fit_chip(&fonts, chip, room, scale);
+                assert!(!text.is_empty(), "{chip} vanished");
+                if text != chip {
+                    assert!(text.ends_with("..."), "{chip} became {text}");
+                }
+                let left = right - (fonts.bold.measure(&text) as f32 + f(28.0));
+                let stars_end = f(ox)
+                    + f(28.0)
+                    + fonts.body.measure("Manual / automatic") as f32
+                    + stars_width(stars, scale);
+                assert!(left >= stars_end, "{chip}: {left} < {stars_end}");
+            }
+            // A short chip that fits is not shortened.
+            let r = chip_row("Yourself", "Current", stars);
+            let (_, room) = chip_place(&fonts, &r, f(ox), f(pw), scale);
+            assert_eq!(fit_chip(&fonts, "Current", room, scale), "Current");
+        }
+    }
+
+    /// v0.5.11: the Driver Mod page as drawn, for a look at the chips (GHST_DRIVERMOD_PNG=<file>).
+    #[test]
+    fn the_driver_mod_page_chips_sit_at_the_right_of_their_rows() {
+        use crate::model::Badge;
+        let stars = Badge::NEW.with(Badge::TEST);
+        let mut v = view();
+        v.caption = "Driver Mod".into();
+        v.crumb = Some("Vehicles".into());
+        v.counter = "7 / 32".into();
+        let header = |label: &str| Row {
+            label: label.into(),
+            right: Right::Nothing,
+            enabled: true,
+            group_header: true,
+            chip: None,
+            match_ranges: vec![],
+            badge: stars,
+        };
+        let plain = |label: &str| Row {
+            chip: None,
+            ..chip_row(label, "", stars)
+        };
+        v.rows = vec![
+            chip_row("Driver Mod status", "Not installed", stars),
+            plain("Open Driver Mod menu"),
+            plain("Get Driver Mod"),
+            header("Manual gearbox"),
+            chip_row("Manual / automatic", "Not installed", stars),
+            chip_row("Clutch kick", "Not installed", stars),
+            chip_row("Manual shifts", "Not installed", stars),
+            chip_row("Clutch key", "Not installed", stars),
+            header("Drivetrain swap"),
+            chip_row("Drivetrain Layout", "Not installed", stars),
+        ];
+        v.highlight = 6;
+        let l = paint(&v, &Fonts::new(&Dots, 1.0));
+        if let Some(out) = std::env::var_os("GHST_DRIVERMOD_PNG") {
+            let rgb = l.over([20, 20, 30, 255]);
+            write_png(std::path::Path::new(&out), l.width, l.height, &rgb).unwrap();
+        }
     }
 
     #[test]

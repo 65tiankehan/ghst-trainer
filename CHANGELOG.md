@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.11
+
+Fix for the Vehicles > Driver Mod page, where the status pills were drawn over the row names. Nothing here was tried in the game before release; the changed rows keep their green and orange stars. No new rows, no hotkeys, and still only auto_repair is saved.
+
+- **Driver Mod rows can be read again** (fixed). The pill at the right of a row ("Driver Mod not installed") was placed by taking the pill's own width off twice, so a long pill landed on the left, over the row name, and sometimes past the panel's left edge. "Driver Mod status" lost its name the same way. Pills are now right-aligned before the row's right-side marker.
+- **A pill never covers its row name** (guard for every page). A pill is kept after the row name and its stars; if it is still too long it is shortened with "...", and the name keeps its full width.
+- **Shorter pill text on the Driver Mod page**, so nothing is cut: the status row shows "Detected", "Not loaded" or "Not installed", and the setting rows show "Not installed" or "Set in its menu". Press Enter on a row for the full status, including ViceHook, or for where the setting is changed.
+
 ## v0.5.10
 
 Driver Mod bridge (Real Driver's Mod) in the Vehicles category. Nothing here was tried in the game before release;
